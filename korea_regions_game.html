@@ -1013,7 +1013,7 @@ async function bSync(action){
 }
 function bPoll(){
   clearTimeout(B.timer); if(!B.on) return;
-  const ms = B.phase==='lobby'?2500 : B.phase==='countdown'?2000 : B.spec?3000 : B.phase==='done'?3000 : 4000;
+  const ms = (B.phase==='lobby'?3000 : B.phase==='countdown'?2000 : B.spec?3000 : B.phase==='done'?3000 : 4000) + Math.random()*600;
   B.timer=setTimeout(async()=>{ await bSync(); bPoll(); }, ms);
 }
 function onRoom(){
