@@ -165,6 +165,37 @@ table.t td.l{text-align:left}
 table.t tr.me td{background:#fff4d6;font-weight:700}
 table.t tr.none td{color:#c0392b;background:#fff7f6}
 table.t .medal{font-size:16px}
+.mode.battle{border:2px solid var(--ink);background:linear-gradient(90deg,#fffdf8,#fff3e6)}
+.mode.battle .rn{font-size:40px}
+.plist{display:flex;flex-wrap:wrap;gap:8px}
+.plist span{background:#fff;border:1.5px solid var(--line);border-radius:999px;padding:6px 12px;font-size:14px;font-weight:700}
+.plist span.me{border-color:var(--ink)}
+.plist span.host{background:#fff4d6;border-color:#e3b53c}
+.plist span.busy{opacity:.55}
+.play.battle{grid-template-columns:200px 1fr 210px}
+.bside{background:var(--paper);border:1px solid var(--line);border-radius:8px;overflow:auto;padding:10px 8px}
+.bside .lt{font-size:10px;letter-spacing:2px;color:#9aa0ab;text-align:center;margin-bottom:8px}
+.brow{display:flex;align-items:center;gap:6px;padding:6px 6px;border-radius:6px;font-size:13px}
+.brow.me{background:#fff4d6;font-weight:700}
+.brow .rk{width:22px;text-align:center;font-weight:900;color:#8a6200}
+.brow .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.brow .scv{font-weight:900}
+.brow .ic{font-size:11px;white-space:nowrap;color:#999}
+.bstrip{display:none}
+#cdOv .cdn{font-size:120px;font-weight:900;color:#fff;line-height:1;text-shadow:0 6px 30px rgba(0,0,0,.4)}
+#cdOv .cdc{color:#fff;font-size:18px;margin-top:8px;text-align:center}
+.vboard table.t{font-size:18px}
+.vboard table.t td{padding:10px 12px}
+.vboard table.t th{font-size:14px}
+.tabs{display:flex;gap:6px;justify-content:center;margin:0 0 14px}
+.tabs button{border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:7px 16px;font-size:14px;font-weight:700;color:#666}
+.tabs button.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.st-badge{display:inline-block;border-radius:999px;padding:2px 9px;font-size:12px;font-weight:700}
+.s-playing{background:#dcf5e3;color:#137a3a}.s-paused{background:#fff1c9;color:#8a6200}.s-away{background:#ffe2cc;color:#b04a00}
+.s-result{background:#dde9ff;color:#2552a3}.s-lobby{background:#efe4ff;color:#6a3fb5}.s-off{background:#eee;color:#888}.s-none{background:#ffe3e1;color:#c0392b}
+.livebar{font-size:12px;color:var(--muted);display:flex;gap:8px;align-items:center}
+.livebar i{width:8px;height:8px;border-radius:50%;background:#2fb35a;display:inline-block;animation:pulse 1.6s infinite}
+@keyframes pulse{50%{opacity:.25}}
 .tsum{font-size:14px;margin:10px 0;display:flex;gap:14px;flex-wrap:wrap;align-items:center}
 .tsum b{color:var(--accent)}
 .empty{padding:22px;text-align:center;color:var(--muted);font-size:14px}
@@ -194,6 +225,11 @@ table.t .medal{font-size:16px}
   .sbar .r{font-size:12px}
   .play{grid-template-columns:1fr;grid-template-rows:18vh 1fr;min-height:0;gap:8px}
   .sbar .k{display:none}
+  .play.battle{grid-template-columns:1fr;grid-template-rows:auto 16vh 1fr}
+  .play.battle .bside{order:-1;padding:6px 8px;overflow:hidden}
+  .play.battle .bside .lt,.play.battle .bside #bSideList{display:none}
+  .play.battle .bstrip{display:block;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .vboard table.t{font-size:14px}
   .gfoot{padding-bottom:max(10px,env(safe-area-inset-bottom))}
   #faller .pill{font-size:16px;padding:9px 13px}
   table.t{font-size:13px}
@@ -202,6 +238,10 @@ table.t .medal{font-size:16px}
 }
 @media (max-width:760px) and (orientation:landscape){
   .play{grid-template-columns:160px 1fr;grid-template-rows:1fr;min-height:300px}
+  .play.battle{grid-template-columns:150px 1fr 150px;grid-template-rows:1fr}
+  .play.battle .bside{order:0}
+  .play.battle .bside .lt,.play.battle .bside #bSideList{display:block}
+  .play.battle .bstrip{display:none}
 }
 </style>
 </head>
@@ -228,7 +268,10 @@ table.t .medal{font-size:16px}
       <div class="err" id="inErr"></div>
       <button class="cta" id="enterBtn">입장하기 →</button>
     </div>
-    <button class="backbtn" id="teacherBtn2" style="align-self:center;margin-top:6px">🔒 선생님 현황표</button>
+    <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:6px">
+      <button class="backbtn" id="teacherBtn2" style="margin:0">🔒 선생님 현황표</button>
+      <button class="backbtn" id="teacherBattleBtn" style="margin:0">⚔️ 겨루기 진행 (선생님)</button>
+    </div>
   </section>
 
   <!-- 2. 모드 선택 -->
@@ -258,6 +301,11 @@ table.t .medal{font-size:16px}
         <div class="desc">도(통합특별시 포함)를 골라 그 안의 시·군을 확대 지도로 익혀요</div></div>
       <div class="num"><b>9</b><span>개 지역</span></div>
     </button>
+    <button class="mode battle" id="battleBtn">
+      <div class="rn">⚔️</div>
+      <div><div class="meta">함께 하기 · 같은 방 코드로 입장</div><h3>친구들과 겨루기</h3>
+        <div class="desc">같은 문제, 같은 출발 시각! 실시간 순위표로 우리 반 친구들과 겨뤄요</div></div>
+    </button>
     <div class="rec-row">
       <button class="backbtn" id="rankBtn">🏆 우리 반 순위</button>
       <button class="backbtn" id="teacherBtn">🔒 선생님 현황표</button>
@@ -269,6 +317,44 @@ table.t .medal{font-size:16px}
     <button class="backbtn" data-go="mode">← 모드 선택으로</button>
     <div class="panel"><p style="margin:0"><b>III. 시·군 익히기</b> — 공부할 지역을 고르세요. 이웃 지역은 회색으로 보이고, 고른 지역의 시·군만 클릭할 수 있어요.</p></div>
     <div class="provgrid" id="provGrid"></div>
+  </section>
+
+  <!-- 겨루기 -->
+  <section class="screen hidden" id="scrBattle">
+    <div id="bSetup">
+      <div class="panel">
+        <p><b>⚔️ 겨루기</b> — 같은 <b>방 코드</b>, 같은 <b>게임</b>으로 들어온 사람들과 똑같은 문제로 겨뤄요.</p>
+        <ul>
+          <li>방 코드는 선생님이 정해서 알려 줘요 (예: <b>2-3</b>). 코드가 같아도 게임이 다르면 다른 방이에요.</li>
+          <li>방장이 <b>모두 시작하기</b>를 누르면 모든 화면에서 동시에 카운트다운이 시작돼요. 선생님이 들어와 있으면 선생님이 방장이에요.</li>
+          <li>겨루기 중에는 일시정지가 없고, 단계 사이 쉬는 시간은 3초예요.</li>
+        </ul>
+      </div>
+      <div class="panel">
+        <div class="form-row">
+          <label style="flex:2 1 220px">게임<select id="bMode"></select></label>
+          <label style="flex:1 1 110px">방 코드<input id="bCode" maxlength="12" placeholder="예: 2-3" autocomplete="off"></label>
+          <label id="bPwWrap" class="hidden" style="flex:1 1 130px">선생님 비밀번호<input id="bPw" type="password" autocomplete="off"></label>
+        </div>
+        <div class="err" id="bErr"></div>
+        <button class="cta" id="bJoin">대기실 입장 →</button>
+        <button class="cta ghost" id="bBack">← 돌아가기</button>
+      </div>
+    </div>
+    <div id="bLobby" class="hidden">
+      <div class="gbar"><div class="st">⚔️ 방<b id="lCode"></b></div><div style="margin:0 auto;font-size:14px" id="lMode"></div><div class="sc" id="lCount"></div></div>
+      <div class="panel">
+        <div id="lMsg" style="margin-bottom:12px;font-size:15px"></div>
+        <div class="plist" id="lPlayers"></div>
+      </div>
+      <button class="cta hidden" id="lStart" style="margin-bottom:10px">모두 시작하기 ▶</button>
+      <button class="backbtn" id="lLeave">← 나가기</button>
+    </div>
+    <div id="bView" class="hidden">
+      <div class="gbar"><div class="st">⚔️ 방<b id="vCode"></b></div><div style="margin:0 auto;font-size:14px" id="vMode"></div><div class="sc" id="vInfo"></div></div>
+      <div class="vboard" id="vBoard"></div>
+      <div class="rec-row" style="margin-top:12px"><button class="backbtn" id="vLobby">대기실로 (다음 판 준비)</button><button class="backbtn" id="vLeave">나가기</button></div>
+    </div>
   </section>
 
   <!-- 4. 게임 -->
@@ -295,6 +381,7 @@ table.t .medal{font-size:16px}
         <div class="zhint" id="zHint">휠·두 손가락으로 확대, 끌어서 이동</div>
         <div class="toast" id="toast"></div>
       </div>
+      <div class="bside hidden" id="bSide"><div class="lt">실시간 순위</div><div id="bSideList"></div><div class="bstrip" id="bStrip"></div></div>
     </div>
     <div class="gfoot"><button class="backbtn" id="quitBtn">← 모드 선택으로</button></div>
   </section>
@@ -321,6 +408,7 @@ table.t .medal{font-size:16px}
   <div class="res"><div><b id="endStage">1</b><span>도달 단계</span></div><div><b id="endScore">0</b><span>최종 점수</span></div><div><b id="endBest">0</b><span>이번 접속 최고</span></div></div>
   <div class="savemsg" id="saveMsg"></div>
   <div class="review" id="review"></div>
+  <div id="bEnd" class="hidden"><div class="review" id="bEndList"></div><button class="cta" id="bEndLobby">대기실로 돌아가기</button></div>
   <button class="cta" id="againBtn">다시 하기</button>
   <button class="cta ghost" id="endRankBtn">🏆 우리 반 순위 보기</button>
   <button class="cta ghost" id="endModeBtn">다른 게임 고르기</button>
@@ -335,6 +423,7 @@ table.t .medal{font-size:16px}
 
 <div class="ov" id="teachOv"><div class="card xl">
   <h2>선생님 현황표</h2><div class="sub">TEACHER</div>
+  <div class="tabs"><button id="tabLive" class="on">📡 실시간 현황</button><button id="tabRec">📋 기록 현황표</button></div>
   <div class="form-row">
     <label>비밀번호<input id="tPw" type="password" autocomplete="off" style="width:130px"></label>
     <label>학년<select id="tGrade"><option>1</option><option>2</option><option>3</option></select></label>
@@ -346,6 +435,8 @@ table.t .medal{font-size:16px}
   <div id="tArea"></div>
   <button class="cta" id="tClose" style="margin-top:12px">닫기</button>
 </div></div>
+
+<div class="ov" id="cdOv"><div><div class="cdn" id="cdNum">3</div><div class="cdc">곧 시작합니다</div></div></div>
 
 <div class="ov" id="qrOv"><div class="card wide">
   <h2>휴대폰으로 입장하기</h2><div class="sub">SCAN TO PLAY</div>
@@ -394,7 +485,9 @@ const SIDO_NUDGE = {'28':[-6,4],'36':[-12,-6],'30':[8,6],'11':[0,-2],'41':[8,10]
 const NATIONAL_VB = [-2,-2,504,560];
 
 const $ = id => document.getElementById(id);
-const shuffle = a => { a=[...a]; for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]];} return a; };
+let rnd = Math.random;   // 겨루기 때는 모두 같은 순서가 나오도록 씨앗(seed)이 있는 난수로 바뀜
+function mulberry32(a){ return function(){ a|=0; a=a+0x6D2B79F5|0; let t=Math.imul(a^a>>>15,1|a); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }; }
+const shuffle = (a, r=rnd) => { a=[...a]; for(let i=a.length-1;i>0;i--){const j=r()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]];} return a; };
 const SIDO = Object.fromEntries(GEO.sido.map(s=>[s.id,s]));
 const UNIT = Object.fromEntries(GEO.units.map(u=>[u.id,u]));
 const unitByName = n => GEO.units.find(u=>u.n===n);
@@ -406,7 +499,7 @@ try{ Object.keys(localStorage).filter(k=>k.startsWith('krgame_')).forEach(k=>loc
 
 /* ---------- 화면 전환 ---------- */
 let student = ls.get('krgame_student', null);
-function show(id){ ['scrEntry','scrMode','scrProv','scrGame'].forEach(s=>$(s).classList.toggle('hidden', s!==id)); window.scrollTo(0,0); }
+function show(id){ ['scrEntry','scrMode','scrProv','scrGame','scrBattle'].forEach(s=>$(s).classList.toggle('hidden', s!==id)); window.scrollTo(0,0); }
 function whoText(){ return student ? `${student.g}학년 ${student.c}반 ${student.n}번 ${student.nm||''}`.trim() : ''; }
 function refreshWho(){ $('whoChip').classList.toggle('hidden', !student); $('whoTxt').textContent = whoText(); }
 
@@ -417,7 +510,7 @@ $('enterBtn').onclick = ()=>{
   if(!(c>=1&&c<=30)) return $('inErr').textContent='반을 바르게 입력하세요.';
   if(!(n>=1&&n<=50)) return $('inErr').textContent='번호를 바르게 입력하세요.';
   if(!nm) return $('inErr').textContent='이름을 입력하세요.';
-  $('inErr').textContent=''; student={g:+g,c,n,nm}; ls.set('krgame_student',student); refreshWho(); show('scrMode');
+  $('inErr').textContent=''; student={g:+g,c,n,nm}; ls.set('krgame_student',student); refreshWho(); show('scrMode'); sendLive('lobby');
 };
 ['inClass','inNum','inName'].forEach(id=>$(id).addEventListener('keydown',e=>{ if(e.key==='Enter') $('enterBtn').click(); }));
 $('whoChip').onclick = ()=>{ stopGame(); show('scrEntry'); };
@@ -526,7 +619,7 @@ svg.addEventListener('pointerup',endPtr); svg.addEventListener('pointercancel',e
 
 /* ---------- 게임 상태 ---------- */
 let S=null, raf=0, lastT=0, spawnT=0;
-function buildConfig(mode, prov){
+function buildConfig(mode, prov, rng){
   if(mode==='I'){
     const all=GEO.sido.map(s=>s.id);
     const shown=[16,12,8,4,0];
@@ -544,7 +637,7 @@ function buildConfig(mode, prov){
       clickableAll:new Set(ids.flat())};
   }
   const P=PROVS.find(p=>p.id===prov);
-  const all=shuffle(GEO.units.filter(u=>u.p===prov).map(u=>u.id));
+  const all=shuffle(GEO.units.filter(u=>u.p===prov).map(u=>u.id), rng||rnd);
   const n=all.length, Sn = n<=6?1 : n<=14?2 : n<=24?3 : 4;
   const groups=[]; for(let i=0;i<Sn;i++) groups.push(all.filter((_,j)=>j%Sn===i));
   const fr = Sn===1?[0]: groups.map((_,i)=>1-i/(Sn-1));
@@ -552,12 +645,17 @@ function buildConfig(mode, prov){
     stages: groups.map((g,i)=>({ask:g, clickable:all, labels:fr[i], fall:[16,15,14,13][i], desc:`${P.name} ${g.length}곳 · ${i+1}단계`})),
     name:id=>UNIT[id].n};
 }
-function startGame(mode, prov){
+function startGame(mode, prov, battleSeed){
   stopGame();
-  const cfg=buildConfig(mode,prov);
+  const battle = battleSeed!==undefined;
+  const cfg=buildConfig(mode,prov, battle?mulberry32(battleSeed):null);
   S={cfg, stage:0, score:0, lives:LIVES, queue:[], solved:new Set(), current:null, y:0, x:.5, paused:false, busy:false,
-     missed:{}, stageCorrect:0, running:false};
+     missed:{}, stageCorrect:0, running:false, battle, seed:battleSeed, xr: battle?mulberry32(battleSeed+99991):Math.random};
   show('scrGame');
+  $('play').classList.toggle('battle', battle); $('bSide').classList.toggle('hidden', !battle);
+  $('pauseBtn').classList.toggle('hidden', battle);
+  $('quitBtn').textContent = battle ? '← 겨루기 나가기' : '← 모드 선택으로';
+  if(battle) renderSide();
   $('gMode').textContent=cfg.title; $('gStages').textContent=cfg.stages.length;
   $('zHint').classList.toggle('hidden', mode==='I');
   if(mode==='II') drawMap({mode, clickable:cfg.clickableAll});
@@ -567,7 +665,8 @@ function startGame(mode, prov){
 function stopGame(){ if(S){ S.running=false; S.current=null; } clearTimeout(spawnT); cancelAnimationFrame(raf); $('faller').style.display='none'; document.body.classList.remove('playing'); }
 function startStage(){
   const st=S.cfg.stages[S.stage];
-  S.queue=shuffle(st.ask); S.solved=new Set(); S.stageCorrect=0;
+  const sr = S.battle ? mulberry32(S.seed + (S.stage+1)*7919) : rnd;
+  S.queue=shuffle(st.ask, sr); S.solved=new Set(); S.stageCorrect=0;
   const click=new Set(st.clickable);
   // 지도: 후보만 클릭 가능
   Object.entries(paths).forEach(([id,p])=>{
@@ -575,18 +674,19 @@ function startStage(){
     if(S.cfg.mode==='II') p.classList.toggle('bgu', !click.has(id));
   });
   const labelIds=Object.keys(labels).filter(id=>click.has(id));
-  const shown=new Set(shuffle(labelIds).slice(0, Math.round(labelIds.length*st.labels)));
+  const shown=new Set(shuffle(labelIds, sr).slice(0, Math.round(labelIds.length*st.labels)));
   Object.entries(labels).forEach(([id,t])=>{ t.classList.toggle('off', !shown.has(id)); t.classList.remove('learned','reveal'); });
   updateHUD();
   document.body.classList.add('playing');
   S.running=true;
+  sendLive();
   spawnT=setTimeout(spawn,700);
   loop();
 }
 function spawn(){
   if(!S||!S.running) return;
   if(S.queue.length===0) return stageClear();
-  S.current=S.queue.shift(); S.y=0; S.x=0.15+Math.random()*0.7;
+  S.current=S.queue.shift(); S.y=0; S.x=0.15+S.xr()*0.7;
   $('fallerName').textContent=S.cfg.name(S.current);
   const f=$('faller'); f.classList.remove('danger','shake'); f.style.display='block'; S.busy=false; place();
 }
@@ -638,7 +738,7 @@ function onMiss(){
   flash(p,'f-miss');
   if(l){ l.classList.add('reveal'); setTimeout(()=>l.classList.remove('reveal'),1600); }
   toast(`놓쳤어요! ${S.cfg.name(id)}는 여기`,'miss');
-  S.queue.splice(Math.min(S.queue.length,2+Math.random()*3|0),0,id);
+  S.queue.splice(Math.min(S.queue.length,2+S.xr()*3|0),0,id);
   updateHUD();
   if(S.lives<=0){ S.running=false; spawnT=setTimeout(()=>endGame(false),1300); return; }
   spawnT=setTimeout(spawn,1500);
@@ -670,6 +770,10 @@ function stageClear(){
           : `마지막 단계! 지도에 <b>이름이 하나도 없어요</b>. 기억력을 믿어 보세요!`;
   $('clearNext').innerHTML=msg;
   setTimeout(()=>$('clearOv').classList.add('show'),500);
+  if(S.battle){
+    let left=3; const b=$('nextBtn'); b.textContent=`${left}초 뒤 다음 단계…`;
+    clearInterval(S.clrT); S.clrT=setInterval(()=>{ left--; if(left<=0){ clearInterval(S.clrT); if($('clearOv').classList.contains('show')) b.click(); } else b.textContent=`${left}초 뒤 다음 단계…`; },1000);
+  } else $('nextBtn').textContent='다음 단계 →';
 }
 function endGame(win){
   stopGame();
@@ -685,24 +789,29 @@ function endGame(win){
   $('endScore').textContent=S.score; $('endBest').textContent=best;
   const m=Object.keys(S.missed);
   $('review').innerHTML=m.length?`<b>다시 익혀 볼 지역</b> (바닥에 떨어뜨린 곳)<div class="chips">${m.map(id=>`<span>${S.cfg.name(id)}</span>`).join('')}</div>`:'놓친 지역이 하나도 없어요. 완벽해요! 👏';
+  ['againBtn','endModeBtn','endRankBtn'].forEach(id=>$(id).classList.toggle('hidden', S.battle));
+  $('bEnd').classList.toggle('hidden', !S.battle);
   $('endOv').classList.add('show');
-  lastRecord = {g:student.g, c:student.c, n:student.n, nm:student.nm, mode:S.cfg.key, title:S.cfg.longTitle,
+  if(S.battle){ B.phase='done'; renderEnd(); bSync(); }
+  lastRecord = {g:student.g, c:student.c, n:student.n, nm:student.nm, mode:S.cfg.key, title:S.cfg.longTitle+(S.battle?` · 겨루기(${B.code})`:''),
     score:S.score, stage: win ? S.cfg.stages.length : S.stage+1, stages:S.cfg.stages.length, win:!!win,
     missed: m.map(id=>S.cfg.name(id)).join(', ')};
   submitRecord();
+  sendLive('result');
 }
 function setPause(on){
-  if(!S||!S.running) return;
+  if(!S||!S.running||S.battle) return;
   S.paused=on; $('pauseOv').classList.toggle('show',on); document.body.classList.toggle('playing',!on);
+  sendLive();
 }
-$('nextBtn').onclick=()=>{ $('clearOv').classList.remove('show'); S.stage++; startStage(); };
+$('nextBtn').onclick=()=>{ if(!$('clearOv').classList.contains('show')) return; clearInterval(S.clrT); $('clearOv').classList.remove('show'); S.stage++; startStage(); };
 $('againBtn').onclick=()=>{ $('endOv').classList.remove('show'); startGame(S.cfg.mode,S.cfg.prov); };
-$('endModeBtn').onclick=()=>{ $('endOv').classList.remove('show'); show('scrMode'); };
+$('endModeBtn').onclick=()=>{ $('endOv').classList.remove('show'); show('scrMode'); sendLive('lobby'); };
 $('pauseBtn').onclick=()=>setPause(!(S&&S.paused));
 $('resumeBtn').onclick=()=>setPause(false);
-const toMode=()=>{ $('pauseOv').classList.remove('show'); $('clearOv').classList.remove('show'); stopGame(); show(S&&S.cfg.mode==='III'?'scrProv':'scrMode'); };
-$('pauseQuit').onclick=toMode; $('quitBtn').onclick=toMode;
-document.addEventListener('visibilitychange',()=>{ if(document.hidden&&S&&S.running&&!S.paused) setPause(true); });
+const toMode=()=>{ $('pauseOv').classList.remove('show'); $('clearOv').classList.remove('show'); stopGame(); show(S&&S.cfg.mode==='III'?'scrProv':'scrMode'); sendLive('lobby'); };
+$('pauseQuit').onclick=toMode; $('quitBtn').onclick=()=>{ if(S&&S.battle) bLeave(); else toMode(); };
+document.addEventListener('visibilitychange',()=>{ if(document.hidden&&S&&S.running&&!S.paused&&!S.battle) setPause(true); });
 window.addEventListener('resize',()=>{ if(S&&S.current) place(); });
 
 /* ---------- 기록 저장 · 순위 · 현황표 ---------- */
@@ -765,10 +874,47 @@ $('teacherBtn').onclick=()=>{
   $('tArea').innerHTML = RECORD_URL ? '' : notSet;
 };
 $('teacherBtn2').onclick=()=>$('teacherBtn').onclick();
-$('tClose').onclick=()=>$('teachOv').classList.remove('show');
+$('tClose').onclick=()=>{ $('teachOv').classList.remove('show'); clearInterval(liveTimer); };
 $('tPw').addEventListener('keydown',e=>{ if(e.key==='Enter') $('tLoad').click(); });
-let tData=null;
-$('tLoad').onclick=async()=>{
+let tData=null, tTab='live', liveTimer=0;
+function setTab(k){ tTab=k; $('tabLive').classList.toggle('on',k==='live'); $('tabRec').classList.toggle('on',k==='rec');
+  clearInterval(liveTimer); $('tArea').innerHTML = RECORD_URL ? '' : notSet; if(teacherPw) $('tLoad').click(); }
+$('tabLive').onclick=()=>setTab('live'); $('tabRec').onclick=()=>setTab('rec');
+$('tLoad').onclick=()=>{ clearInterval(liveTimer); if(tTab==='live'){ loadLive(true); liveTimer=setInterval(()=>{ if($('teachOv').classList.contains('show')) loadLive(false); else clearInterval(liveTimer); },10000); } else loadRec(); };
+const ST={playing:['게임 중','s-playing'],paused:['일시정지','s-paused'],away:['다른 화면으로 나감','s-away'],result:['결과 화면','s-result'],lobby:['게임 고르는 중','s-lobby'],left:['페이지 닫음','s-off'],off:['연결 끊김','s-off'],none:['미접속','s-none']};
+function ago(ms){ const s=Math.max(0,Math.round(ms/1000)); return s<60?`${s}초 전`:s<3600?`${Math.floor(s/60)}분 전`:`${Math.floor(s/3600)}시간 전`; }
+async function loadLive(first){
+  const area=$('tArea');
+  if(!RECORD_URL){ area.innerHTML=notSet; return; }
+  const pw=$('tPw').value; if(!pw){ area.innerHTML='<div class="empty">비밀번호를 입력하세요.</div>'; return; }
+  if(first) area.innerHTML='<div class="empty">불러오는 중…</div>';
+  const g=$('tGrade').value, c=$('tClass').value;
+  try{
+    const j=await api({action:'live',pw,g,cl:c});
+    if(!j.ok){ clearInterval(liveTimer); area.innerHTML=`<div class="empty">${j.error==='pw'?'비밀번호가 맞지 않아요.':'불러오지 못했어요: '+esc(j.error)}</div>`; return; }
+    teacherPw=pw;
+    let list=j.list.map(s=>{ const age=j.now-s.t; return {...s, age, st: s.state==='left'?'left': age>75000?'off': s.state}; });
+    const size=parseInt($('tSize').value,10);
+    if(c!=='all' && size>0){
+      const have=new Map(list.map(s=>[s.n,s]));
+      list=Array.from({length:Math.max(size,...list.map(s=>s.n),0)},(_,i)=>have.get(i+1)||{c:+c,n:i+1,st:'none'});
+    }
+    const cnt=k=>list.filter(s=>s.st===k).length;
+    const showC=c==='all', now=new Date(), p2=n=>String(n).padStart(2,'0');
+    if(!list.length){ area.innerHTML=`<div class="livebar"><i></i>10초마다 새로 고침 · ${p2(now.getHours())}:${p2(now.getMinutes())}:${p2(now.getSeconds())}</div><div class="empty">아직 접속한 학생이 없어요. 학생이 입장하면 여기에 나타나요.</div>`; return; }
+    area.innerHTML=`<div class="tsum"><span>🟢 게임 중 <b>${cnt('playing')}</b> · 🟡 일시정지·다른 화면 <b>${cnt('paused')+cnt('away')}</b> · 고르는 중·결과 <b>${cnt('lobby')+cnt('result')}</b> · 끊김·닫음 <b>${cnt('off')+cnt('left')}</b>${cnt('none')?` · 미접속 <b>${cnt('none')}</b>`:''}</span>
+      <span class="livebar" style="margin-left:auto"><i></i>10초마다 새로 고침 · ${p2(now.getHours())}:${p2(now.getMinutes())}:${p2(now.getSeconds())}</span></div>
+      <div class="tbl-wrap"><table class="t"><tr>${showC?'<th>반</th>':''}<th>번호</th><th>이름</th><th>상태</th><th>게임</th><th>단계</th><th>점수</th><th>생명</th><th>마지막 신호</th></tr>${
+      list.map(s=>{ const [lab,cls]=ST[s.st]||ST.off;
+        if(s.st==='none') return `<tr class="none">${showC?`<td>${s.c}</td>`:''}<td>${s.n}</td><td class="l">—</td><td><span class="st-badge ${cls}">${lab}</span></td><td></td><td></td><td></td><td></td><td></td></tr>`;
+        const inGame=['playing','paused','away'].includes(s.state)&&s.stages;
+        return `<tr>${showC?`<td>${s.c}</td>`:''}<td>${s.n}</td><td class="l">${esc(s.nm)}</td><td><span class="st-badge ${cls}">${lab}</span></td>
+          <td class="l" style="font-size:12px">${inGame||s.state==='result'?esc(s.title):''}</td><td>${inGame?`${s.stage}/${s.stages}`:''}</td><td>${inGame||s.state==='result'?s.score:''}</td>
+          <td>${inGame?'🤍'.repeat(Math.max(0,s.lives)):''}</td><td style="color:#888;font-size:12px">${ago(s.age)}</td></tr>`; }).join('')
+      }</table></div>`;
+  }catch(e){ if(first) area.innerHTML='<div class="empty">불러오지 못했어요. 인터넷 연결을 확인하세요.</div>'; }
+}
+async function loadRec(){
   const area=$('tArea');
   if(!RECORD_URL){ area.innerHTML=notSet; return; }
   const pw=$('tPw').value; if(!pw){ area.innerHTML='<div class="empty">비밀번호를 입력하세요.</div>'; return; }
@@ -817,6 +963,164 @@ function downloadCSV(){
   const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
   a.download=`행정구역게임_${g}학년_${c==='all'?'전체':c+'반'}.csv`; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 }
+
+/* ---------- 겨루기 ---------- */
+const B={on:false, spec:false, code:'', key:'', pid:'', pw:'', round:0, phase:'off', offset:0, host:'', meta:{round:0}, players:[], timer:0, busy:false, cdT:0, seed:0};
+const serverNow=()=>Date.now()+B.offset;
+const splitKey=k=>k.startsWith('III-')?['III',k.slice(4)]:[k,undefined];
+$('bMode').innerHTML=MODE_LIST.map(m=>`<option value="${m.key}">${m.name}</option>`).join('');
+function openBattle(spec){
+  if(!RECORD_URL){ show(spec?'scrEntry':'scrMode'); alert('겨루기는 기록 서버(RECORD_URL)가 설정되어 있어야 쓸 수 있어요.'); return; }
+  B.spec=spec; $('bPwWrap').classList.toggle('hidden',!spec); $('bErr').textContent='';
+  if(spec) $('bPw').value=teacherPw||'';
+  if(!$('bCode').value && student) $('bCode').value=`${student.g}-${student.c}`;
+  ['bSetup','bLobby','bView'].forEach(id=>$(id).classList.toggle('hidden',id!=='bSetup'));
+  show('scrBattle');
+}
+$('battleBtn').onclick=()=>openBattle(false);
+$('teacherBattleBtn').onclick=()=>openBattle(true);
+$('bBack').onclick=()=>show(student&&!B.spec?'scrMode':'scrEntry');
+$('bJoin').onclick=async()=>{
+  const code=$('bCode').value.trim().replace(/\s+/g,'');
+  if(!code) return $('bErr').textContent='방 코드를 입력하세요.';
+  if(B.spec && !$('bPw').value) return $('bErr').textContent='선생님 비밀번호를 입력하세요.';
+  Object.assign(B,{on:true, code, key:$('bMode').value, pw:$('bPw').value, round:0, phase:'lobby', players:[], meta:{round:0}, host:''});
+  B.pid = B.spec ? (B.pid&&B.pid.startsWith('T-')?B.pid:'T-'+Math.random().toString(36).slice(2,8)) : `${student.g}-${student.c}-${student.n}`;
+  $('bErr').textContent='입장하는 중…';
+  const j=await bSync();
+  if(!j){ $('bErr').textContent='서버에 연결하지 못했어요. 인터넷 연결을 확인하세요.'; B.on=false; return; }
+  if(!j.ok){ $('bErr').textContent=j.error==='pw'?'선생님 비밀번호가 맞지 않아요.':j.error; B.on=false; return; }
+  if(B.spec) teacherPw=B.pw;
+  // 막 시작된 판(카운트다운 중)이면 함께 출발하고, 이미 진행 중인 판은 건너뛰고 다음 판부터 참여
+  const cd=B.phase==='countdown';
+  if(!cd && j.meta) B.round=j.meta.round||0;
+  $('bErr').textContent=''; showLobby(); if(cd) B.phase='countdown'; bPoll();
+};
+async function bSync(action){
+  if(!B.on) return null;
+  if(B.busy && !action) return null;
+  B.busy=true;
+  const inGame=(B.phase==='playing'||B.phase==='done')&&S&&S.battle&&!B.spec;
+  const body={type:'room', code:B.code, mode:B.key, pid:B.pid, role:B.spec?'spec':'player', pw:B.spec?B.pw:'',
+    nm:B.spec?'선생님':student.nm, label:B.spec?'선생님':`${student.c}반 ${student.n}번`, state:B.phase, round:B.round, action:action||'',
+    score:inGame?S.score:0, stage:inGame?Math.min(S.stage+1,S.cfg.stages.length):0, stages:inGame?S.cfg.stages.length:0, lives:inGame?S.lives:0};
+  const t0=Date.now();
+  try{
+    const r=await fetch(RECORD_URL,{method:'POST',body:JSON.stringify(body)}); const j=await r.json(); const t1=Date.now();
+    if(j.ok){ B.offset=j.now-(t0+t1)/2; B.host=j.host; B.meta=j.meta||{round:0}; B.players=j.players||[]; if(action!=='leave') onRoom(); }
+    return j;
+  }catch(e){ return null; } finally{ B.busy=false; }
+}
+function bPoll(){
+  clearTimeout(B.timer); if(!B.on) return;
+  const ms = B.phase==='lobby'?2500 : B.phase==='countdown'?2000 : B.spec?3000 : B.phase==='done'?3000 : 4000;
+  B.timer=setTimeout(async()=>{ await bSync(); bPoll(); }, ms);
+}
+function onRoom(){
+  const m=B.meta||{};
+  if(B.phase==='lobby' && m.round>B.round && m.startAt){
+    B.round=m.round;
+    if(serverNow() < m.startAt+1500) startCountdown(m.startAt, m.seed);
+  }
+  if(!$('bLobby').classList.contains('hidden')) renderLobby();
+  if(B.spec && !$('bView').classList.contains('hidden')) renderView();
+  if(S&&S.battle&&B.phase==='playing') renderSide();
+  if(B.phase==='done') renderEnd();
+}
+function roundPlayers(){ return B.players.filter(p=>p.role==='player'&&p.round===B.round&&(p.state==='playing'||p.state==='done')).sort((a,b)=>b.score-a.score||a.label.localeCompare(b.label)); }
+function showLobby(){
+  B.phase='lobby'; ['bSetup','bLobby','bView'].forEach(id=>$(id).classList.toggle('hidden',id!=='bLobby')); show('scrBattle');
+  $('lCode').textContent=B.code; $('lMode').textContent=modeName(B.key); renderLobby();
+}
+function renderLobby(){
+  const ps=B.players.filter(p=>p.role==='player'), me=B.pid, host=B.host;
+  const hostP=B.players.find(p=>p.id===host);
+  $('lCount').innerHTML=`참가 <b>${ps.length}</b>명`;
+  $('lPlayers').innerHTML = (B.players.some(p=>p.role==='spec')?`<span class="host">👑 선생님</span>`:'') +
+    ps.sort((a,b)=>a.label.localeCompare(b.label,'ko',{numeric:true})).map(p=>`<span class="${p.id===me?'me ':''}${p.id===host?'host ':''}${p.state==='playing'?'busy':''}">${p.id===host?'👑 ':''}${esc(p.label.replace(/^\d+반 /,''))} ${esc(p.nm)}${p.state==='playing'?' 🎮':''}</span>`).join('') || '<span style="border-style:dashed;color:#999">아직 아무도 없어요</span>';
+  const busy=B.players.filter(p=>p.role==='player'&&p.state==='playing').length;
+  const isHost=host===me;
+  $('lStart').classList.toggle('hidden', !isHost);
+  $('lStart').disabled = isHost && ps.filter(p=>p.state!=='playing').length===0;
+  $('lMsg').innerHTML = busy ? `지금 <b>${busy}명</b>이 겨루는 중이에요. 그 판이 끝나면 다음 판에 함께할 수 있어요.`
+    : isHost ? `<b>방장</b>이에요. 모두 들어오면 <b>모두 시작하기</b>를 누르세요.`
+    : `방장(${hostP?esc(hostP.role==='spec'?'선생님':hostP.nm):'—'})이 시작하기를 기다리는 중… 같은 방 코드로 친구들이 들어오고 있어요.`;
+}
+$('lStart').onclick=async()=>{ $('lStart').disabled=true; await bSync('start'); };
+function startCountdown(startAt, seed){
+  B.phase='countdown'; B.seed=seed; $('endOv').classList.remove('show'); $('cdOv').classList.add('show');
+  clearInterval(B.cdT);
+  const tick=()=>{ const left=Math.ceil((startAt-serverNow())/1000);
+    if(left<=0){ clearInterval(B.cdT); $('cdOv').classList.remove('show'); beginRound(); return; }
+    $('cdNum').textContent=left; };
+  tick(); B.cdT=setInterval(tick,200); bPoll();
+}
+function beginRound(){
+  B.phase='playing';
+  if(B.spec){ ['bSetup','bLobby','bView'].forEach(id=>$(id).classList.toggle('hidden',id!=='bView')); show('scrBattle');
+    $('vCode').textContent=B.code; $('vMode').textContent=modeName(B.key); renderView(); }
+  else { const [mode,prov]=splitKey(B.key); startGame(mode,prov,B.seed); }
+  bSync(); bPoll();
+}
+function rankRows(list, big){
+  const medal=['🥇','🥈','🥉']; let rank=0, prev=null;
+  return list.map((p,i)=>{ if(p.score!==prev){ rank=i+1; prev=p.score; } p._rank=rank; return p; });
+}
+function renderSide(){
+  const list=rankRows(roundPlayers()); const me=B.pid, medal=['🥇','🥈','🥉'];
+  $('bSideList').innerHTML=list.map(p=>`<div class="brow ${p.id===me?'me':''}"><span class="rk">${p._rank<=3?medal[p._rank-1]:p._rank}</span><span class="nm">${esc(p.nm)}</span><span class="ic">${p.state==='done'?'🏁':'❤️'+Math.max(0,p.lives)}</span><span class="scv">${p.score}</span></div>`).join('')||'<div class="empty" style="padding:8px">순위를 불러오는 중…</div>';
+  const mine=list.find(p=>p.id===me);
+  $('bStrip').innerHTML=`🏆 내 순위 <b>${mine?mine._rank:'-'}</b>/${list.length} · `+list.slice(0,3).map(p=>`${medal[p._rank-1]||p._rank}${esc(p.nm)} ${p.score}`).join(' · ');
+}
+function renderEnd(){
+  const list=rankRows(roundPlayers()), me=B.pid, medal=['🥇','🥈','🥉'];
+  const playing=list.filter(p=>p.state!=='done').length;
+  $('bEndList').innerHTML=`<b>⚔️ 이번 판 순위</b> ${playing?`<span style="color:#999;font-size:12px">· ${playing}명 아직 게임 중</span>`:'<span style="color:#13753c;font-size:12px">· 모두 끝났어요</span>'}`+
+    list.map(p=>`<div class="brow ${p.id===me?'me':''}"><span class="rk">${p._rank<=3?medal[p._rank-1]:p._rank}</span><span class="nm">${esc(p.label.replace(/^\d+반 /,''))} ${esc(p.nm)}</span><span class="ic">${p.state==='done'?'🏁':'🎮'}</span><span class="scv">${p.score}</span></div>`).join('');
+}
+function renderView(){
+  const list=rankRows(roundPlayers()), medal=['🥇','🥈','🥉'];
+  const done=list.filter(p=>p.state==='done').length;
+  $('vInfo').innerHTML=`끝난 사람 <b>${done}</b>/${list.length}`;
+  $('vBoard').innerHTML = list.length ? `<div class="tbl-wrap" style="max-height:none"><table class="t"><tr><th>순위</th><th>번호</th><th>이름</th><th>점수</th><th>단계</th><th>생명</th><th>상태</th></tr>${
+    list.map(p=>`<tr><td>${p._rank<=3?`<span class="medal" style="font-size:24px">${medal[p._rank-1]}</span>`:p._rank}</td><td>${esc(p.label)}</td><td class="l"><b>${esc(p.nm)}</b></td><td><b>${p.score}</b></td><td>${p.stage}/${p.stages}</td><td>${p.state==='done'?'':'🤍'.repeat(Math.max(0,p.lives))}</td><td>${p.state==='done'?'🏁 끝':'🎮 게임 중'}</td></tr>`).join('')
+  }</table></div>` : '<div class="panel empty">학생들의 점수가 곧 나타나요…</div>';
+}
+$('vLobby').onclick=()=>{ showLobby(); bSync(); };
+$('bEndLobby').onclick=()=>{ $('endOv').classList.remove('show'); rnd=Math.random; showLobby(); bSync(); bPoll(); };
+async function bLeave(){
+  clearTimeout(B.timer); clearInterval(B.cdT); $('cdOv').classList.remove('show');
+  if(B.on){ B.busy=false; bSync('leave'); }
+  B.on=false; B.phase='off'; rnd=Math.random;
+  if(S&&S.battle){ stopGame(); S.battle=false; }
+  $('endOv').classList.remove('show'); $('clearOv').classList.remove('show');
+  show(student&&!B.spec?'scrMode':'scrEntry');
+}
+$('lLeave').onclick=bLeave; $('vLeave').onclick=bLeave;
+window.addEventListener('pagehide',()=>{ if(B.on&&navigator.sendBeacon) navigator.sendBeacon(RECORD_URL,new Blob([JSON.stringify({type:'room',code:B.code,mode:B.key,pid:B.pid,role:B.spec?'spec':'player',pw:B.spec?B.pw:'',action:'leave'})],{type:'text/plain'})); });
+
+/* ---------- 실시간 신호 (선생님 실시간 현황용) ---------- */
+function liveState(){
+  if(document.hidden) return 'away';
+  if($('endOv').classList.contains('show')) return 'result';
+  if($('clearOv').classList.contains('show')) return 'playing';
+  if(S&&S.running) return S.paused?'paused':'playing';
+  return 'lobby';
+}
+function sendLive(state, beacon){
+  if(!RECORD_URL||!student) return;
+  const inGame=S&&(S.running||$('clearOv').classList.contains('show')||$('endOv').classList.contains('show'));
+  const body=JSON.stringify({type:'live', g:student.g, c:student.c, n:student.n, nm:student.nm, state:state||liveState(),
+    title: inGame?S.cfg.longTitle:'', stage: inGame?S.stage+1:0, stages: inGame?S.cfg.stages.length:0,
+    score: inGame?S.score:0, lives: inGame?S.lives:0});
+  try{
+    if(beacon && navigator.sendBeacon) navigator.sendBeacon(RECORD_URL, new Blob([body],{type:'text/plain'}));
+    else fetch(RECORD_URL,{method:'POST',body}).catch(()=>{});
+  }catch(e){}
+}
+setInterval(()=>{ if(student&&$('scrEntry').classList.contains('hidden')) sendLive(); },20000);
+document.addEventListener('visibilitychange',()=>sendLive());
+window.addEventListener('pagehide',()=>sendLive('left',true));
 
 /* ---------- QR ---------- */
 function shareUrl(){
