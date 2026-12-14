@@ -326,7 +326,7 @@ table.t .medal{font-size:16px}
         <p><b>⚔️ 겨루기</b> — 같은 <b>방 코드</b>, 같은 <b>게임</b>으로 들어온 사람들과 똑같은 문제로 겨뤄요.</p>
         <ul>
           <li>방 코드는 선생님이 정해서 알려 줘요 (예: <b>2-3</b>). 코드가 같아도 게임이 다르면 다른 방이에요.</li>
-          <li>방장이 <b>모두 시작하기</b>를 누르면 모든 화면에서 동시에 카운트다운이 시작돼요. 선생님이 들어와 있으면 선생님이 방장이에요.</li>
+          <li><b>선생님</b>이 <b>모두 시작하기</b>를 누르면 모든 화면에서 동시에 카운트다운이 시작돼요. 겨루기는 선생님만 시작할 수 있어요.</li>
           <li>겨루기 중에는 일시정지가 없고, 단계 사이 쉬는 시간은 3초예요.</li>
         </ul>
       </div>
@@ -1034,17 +1034,19 @@ function showLobby(){
 }
 function renderLobby(){
   const ps=B.players.filter(p=>p.role==='player'), me=B.pid, host=B.host;
-  const hostP=B.players.find(p=>p.id===host);
+  const teacherIn=B.players.some(p=>p.role==='spec');
   $('lCount').innerHTML=`참가 <b>${ps.length}</b>명`;
   $('lPlayers').innerHTML = (B.players.some(p=>p.role==='spec')?`<span class="host">👑 선생님</span>`:'') +
-    ps.sort((a,b)=>a.label.localeCompare(b.label,'ko',{numeric:true})).map(p=>`<span class="${p.id===me?'me ':''}${p.id===host?'host ':''}${p.state==='playing'?'busy':''}">${p.id===host?'👑 ':''}${esc(p.label.replace(/^\d+반 /,''))} ${esc(p.nm)}${p.state==='playing'?' 🎮':''}</span>`).join('') || '<span style="border-style:dashed;color:#999">아직 아무도 없어요</span>';
+    ps.sort((a,b)=>a.label.localeCompare(b.label,'ko',{numeric:true})).map(p=>`<span class="${p.id===me?'me ':''}${p.state==='playing'?'busy':''}">${esc(p.label.replace(/^\d+반 /,''))} ${esc(p.nm)}${p.state==='playing'?' 🎮':''}</span>`).join('') || '<span style="border-style:dashed;color:#999">아직 아무도 없어요</span>';
   const busy=B.players.filter(p=>p.role==='player'&&p.state==='playing').length;
-  const isHost=host===me;
+  const isHost=B.spec && host===me;   // 겨루기는 선생님만 시작
   $('lStart').classList.toggle('hidden', !isHost);
   $('lStart').disabled = isHost && ps.filter(p=>p.state!=='playing').length===0;
   $('lMsg').innerHTML = busy ? `지금 <b>${busy}명</b>이 겨루는 중이에요. 그 판이 끝나면 다음 판에 함께할 수 있어요.`
     : isHost ? `<b>방장</b>이에요. 모두 들어오면 <b>모두 시작하기</b>를 누르세요.`
-    : `방장(${hostP?esc(hostP.role==='spec'?'선생님':hostP.nm):'—'})이 시작하기를 기다리는 중… 같은 방 코드로 친구들이 들어오고 있어요.`;
+    : B.spec ? `다른 선생님 화면이 이 방을 진행하고 있어요. 그 화면에서 시작하세요.`
+    : teacherIn ? `<b>선생님</b>이 시작하기를 기다리는 중… 같은 방 코드로 친구들이 들어오고 있어요.`
+    : `선생님이 아직 들어오지 않았어요. <b>선생님이 시작해야</b> 겨루기가 시작돼요. 이 화면에서 기다리세요.`;
 }
 $('lStart').onclick=async()=>{ $('lStart').disabled=true; await bSync('start'); };
 function startCountdown(startAt, seed){
