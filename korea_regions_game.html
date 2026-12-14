@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>행정구역 익히기 게임 · 떨어지는 지명</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Noto+Serif+KR:wght@700;900&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#f6f1e6; --ink:#1f2a37; --muted:#6b7280; --sea:#dbe7ee; --sea2:#cfdee8;
+  --land:#fbf8f1; --line:#8d8473; --hover:#ffd166; --solved:#c7e8cf; --ok:#22a356; --bad:#e5484d;
+  --miss:#f59e0b; --accent:#b4432f;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--paper);color:var(--ink);
+  font-family:'Gowun Dodum','Apple SD Gothic Neo','Malgun Gothic',sans-serif;overscroll-behavior:none}
+body{display:flex;flex-direction:column;height:100dvh;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+button{font:inherit;cursor:pointer}
+
+/* ---------- HUD ---------- */
+header{display:flex;align-items:center;gap:10px;padding:10px 14px calc(8px) ;padding-top:max(10px,env(safe-area-inset-top));
+  border-bottom:2px solid var(--ink);background:var(--paper);flex-wrap:wrap}
+.brand{font-family:'Noto Serif KR',serif;font-weight:900;font-size:18px;letter-spacing:-.5px;margin-right:auto;white-space:nowrap}
+.brand small{display:block;font-family:'Gowun Dodum',sans-serif;font-weight:400;font-size:11px;color:var(--muted);letter-spacing:1.5px}
+.stat{display:flex;flex-direction:column;align-items:center;min-width:52px}
+.stat b{font-size:20px;line-height:1.1;font-variant-numeric:tabular-nums}
+.stat span{font-size:11px;color:var(--muted)}
+.hearts{font-size:20px;letter-spacing:2px;line-height:1.1}
+.hearts .lost{opacity:.18;filter:grayscale(1)}
+.iconbtn{border:2px solid var(--ink);background:#fff;border-radius:10px;width:38px;height:38px;font-size:16px}
+.progress{height:6px;background:#e7e0cf;width:100%}
+.progress i{display:block;height:100%;width:0;background:var(--ok);transition:width .4s}
+
+/* ---------- Stage / map ---------- */
+main{position:relative;flex:1;min-height:0;overflow:hidden;
+  background:radial-gradient(ellipse at 60% 40%,var(--sea) 0%,var(--sea2) 100%)}
+#map{position:absolute;inset:0;width:100%;height:100%;display:block}
+.region{fill:var(--land);stroke:var(--line);stroke-width:.9;stroke-linejoin:round;cursor:pointer;transition:fill .15s}
+@media (hover:hover){ .playing .region:hover{fill:var(--hover)} }
+.region.solved{fill:var(--solved)}
+@media (hover:hover){ .playing .region.solved:hover{fill:#a8dcb5} }
+.region.flash-ok{animation:blinkOk .9s ease-in-out}
+.region.flash-bad{animation:blinkBad .9s ease-in-out}
+.region.reveal{animation:blinkMiss 1.6s ease-in-out}
+@keyframes blinkOk{0%,40%,80%{fill:var(--ok)}20%,60%,100%{fill:#a7e3bd}}
+@keyframes blinkBad{0%,40%,80%{fill:var(--bad)}20%,60%{fill:#f7c2c3}100%{}}
+@keyframes blinkMiss{0%,30%,60%{fill:var(--miss)}15%,45%,75%{fill:#fde3b0}100%{}}
+.lbl{font-family:'Gowun Dodum',sans-serif;font-weight:700;fill:var(--ink);paint-order:stroke;stroke:#fff;stroke-width:3.2px;
+  stroke-linejoin:round;text-anchor:middle;dominant-baseline:central;pointer-events:none;transition:opacity .3s}
+.lbl.hidden{opacity:0}
+.lbl.learned{fill:#13753c}
+.lbl.revealed{opacity:1!important;fill:#a15c00}
+.deco{font-size:9px;fill:#5b6b78;pointer-events:none;text-anchor:middle}
+.sea-name{font-size:13px;fill:#8aa3b3;letter-spacing:6px;pointer-events:none;font-style:italic}
+
+/* falling name */
+#faller{position:absolute;top:0;left:0;pointer-events:none;z-index:5;will-change:transform;display:none}
+#faller .pill{transform:translateX(-50%);background:var(--ink);color:#fff;padding:9px 16px 8px;border-radius:999px;
+  font-size:20px;font-weight:700;white-space:nowrap;box-shadow:0 6px 16px rgba(0,0,0,.25);border:2px solid #fff;
+  font-family:'Noto Serif KR',serif}
+#faller .pill small{display:block;font-family:'Gowun Dodum',sans-serif;font-weight:400;font-size:10px;letter-spacing:2px;opacity:.65;text-align:center}
+#faller.shake .pill{animation:shake .4s}
+#faller.danger .pill{background:var(--accent)}
+@keyframes shake{20%,60%{transform:translateX(calc(-50% - 7px))}40%,80%{transform:translateX(calc(-50% + 7px))}}
+.floor{position:absolute;left:0;right:0;bottom:0;height:10px;z-index:4;pointer-events:none;
+  background:repeating-linear-gradient(135deg,var(--accent) 0 10px,#f3d6cf 10px 20px);opacity:.85}
+.floor.hit{animation:floorhit .6s}
+@keyframes floorhit{0%,50%{opacity:1;height:18px}100%{opacity:.85;height:10px}}
+.toast{position:absolute;left:50%;top:14px;transform:translateX(-50%);z-index:6;pointer-events:none;
+  background:#fff;border:2px solid var(--ink);border-radius:12px;padding:6px 14px;font-size:15px;font-weight:700;
+  opacity:0;transition:opacity .2s, top .2s;white-space:nowrap}
+.toast.show{opacity:1;top:22px}
+.toast.ok{border-color:var(--ok);color:var(--ok)}
+.toast.bad{border-color:var(--bad);color:var(--bad)}
+.toast.miss{border-color:var(--miss);color:#a15c00}
+
+/* overlays */
+.overlay{position:fixed;inset:0;z-index:20;display:none;align-items:center;justify-content:center;padding:18px;
+  background:rgba(31,42,55,.55);backdrop-filter:blur(3px)}
+.overlay.show{display:flex}
+.card{background:var(--paper);border:2px solid var(--ink);border-radius:18px;box-shadow:8px 8px 0 var(--ink);
+  max-width:440px;width:100%;padding:24px 22px;text-align:center;max-height:92dvh;overflow:auto}
+.card h1{font-family:'Noto Serif KR',serif;font-weight:900;font-size:28px;margin:4px 0 2px;letter-spacing:-1px}
+.card h2{font-family:'Noto Serif KR',serif;font-weight:900;font-size:26px;margin:6px 0}
+.card .sub{color:var(--muted);letter-spacing:2px;font-size:12px;margin-bottom:14px}
+.card ul{text-align:left;padding-left:20px;margin:10px 0 18px;line-height:1.65;font-size:15px}
+.big-emoji{font-size:44px}
+.cta{background:var(--ink);color:#fff;border:none;border-radius:12px;padding:14px 22px;font-size:18px;font-weight:700;width:100%;
+  box-shadow:0 4px 0 #000}
+.cta:active{transform:translateY(3px);box-shadow:0 1px 0 #000}
+.cta.ghost{background:#fff;color:var(--ink);border:2px solid var(--ink);box-shadow:none;margin-top:8px;font-size:16px;padding:10px}
+.stages{display:flex;gap:6px;justify-content:center;margin:6px 0 14px;flex-wrap:wrap}
+.stages div{border:1.5px solid var(--ink);border-radius:8px;padding:4px 8px;font-size:12px;background:#fff}
+.stages div b{display:block;font-family:'Noto Serif KR',serif;font-size:14px}
+.result{display:flex;justify-content:center;gap:22px;margin:12px 0 16px}
+.result div b{display:block;font-size:26px;font-variant-numeric:tabular-nums}
+.result div span{font-size:12px;color:var(--muted)}
+.review{background:#fff;border:1.5px dashed var(--line);border-radius:10px;padding:10px;margin-bottom:14px;font-size:14px;text-align:left}
+.review b{color:var(--accent)}
+.chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+.chips span{background:#fde3b0;border-radius:6px;padding:2px 7px;font-size:13px}
+
+#qrBox{background:#fff;border:2px solid var(--ink);border-radius:14px;padding:12px;margin:8px auto 12px;width:min(72vmin,420px)}
+#qrBox svg{display:block;width:100%;height:auto}
+.qr-url{font-size:13px;word-break:break-all;color:var(--muted);margin-bottom:12px}
+.qr-warn{background:#fff4e0;border:1.5px dashed var(--miss);border-radius:10px;padding:12px;font-size:14px;text-align:left;margin:10px 0 14px;line-height:1.6}
+.card.wide{max-width:520px}
+@media (max-width:560px){
+  header{gap:6px;padding:8px 10px}
+  .brand{font-size:15px;width:100%;margin-right:0;display:flex;align-items:baseline;gap:8px}
+  .brand small{display:inline;font-size:10px}
+  .stat{min-width:0;flex:1}
+  .stat b{font-size:17px}
+  .hearts{font-size:17px}
+  #faller .pill{font-size:17px;padding:7px 13px 6px}
+  .card{padding:20px 16px}
+  .card h1{font-size:24px}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">행정구역 익히기 <small>FALLING NAMES · 떨어지는 지명</small></div>
+  <div class="stat"><b id="stageTxt">1/5</b><span>단계</span></div>
+  <div class="stat"><b id="leftTxt">16</b><span>남은 지역</span></div>
+  <div class="stat"><b id="scoreTxt">0</b><span>점수</span></div>
+  <div class="stat"><div class="hearts" id="hearts"></div><span>남은 기회</span></div>
+  <button class="iconbtn" id="qrBtn" aria-label="QR 코드">▦</button>
+  <button class="iconbtn" id="pauseBtn" aria-label="일시정지">⏸</button>
+</header>
+<div class="progress"><i id="prog"></i></div>
+<main id="stage">
+  <svg id="map" viewBox="-2 -2 504 560" preserveAspectRatio="xMidYMid meet"></svg>
+  <div id="faller"><div class="pill"><small>FALLING NAME</small><span id="fallerName"></span></div></div>
+  <div class="floor" id="floor"></div>
+  <div class="toast" id="toast"></div>
+</main>
+
+<!-- start -->
+<div class="overlay show" id="startOv"><div class="card">
+  <div class="big-emoji">🗺️</div>
+  <h1>행정구역 익히기 게임</h1>
+  <div class="sub">FALLING NAMES · 광역시도 16곳</div>
+  <ul>
+    <li>위에서 <b>지명</b>이 떨어져요. 바닥에 닿기 전에 지도에서 그 지역을 <b>클릭(터치)</b>하세요.</li>
+    <li>지명이 바닥에 닿으면 기회가 1개 줄어요. <b>기회 3개</b>를 모두 잃으면 게임 오버!</li>
+    <li>빨리 맞힐수록 점수가 높아요. 틀리면 −5점.</li>
+    <li>단계가 오를수록 지도에 보이는 지명이 줄어들어요.</li>
+  </ul>
+  <div class="stages">
+    <div><b>Ⅰ</b>16곳 표시</div><div><b>Ⅱ</b>12곳</div><div><b>Ⅲ</b>8곳</div><div><b>Ⅳ</b>4곳</div><div><b>Ⅴ</b>0곳</div>
+  </div>
+  <button class="cta" id="startBtn">게임 시작</button>
+  <button class="cta ghost" id="qrStartBtn">📱 QR 코드로 학생 입장</button>
+</div></div>
+
+<!-- QR -->
+<div class="overlay" id="qrOv"><div class="card wide">
+  <h2>휴대폰으로 입장하기</h2>
+  <div class="sub">SCAN TO PLAY</div>
+  <div id="qrArea"></div>
+  <button class="cta" id="qrClose">닫기</button>
+</div></div>
+
+<!-- stage clear -->
+<div class="overlay" id="clearOv"><div class="card">
+  <div class="big-emoji">⭐</div>
+  <h2>단계 완료!</h2>
+  <div class="sub" id="clearSub">STAGE 1 CLEARED</div>
+  <div class="result">
+    <div><b id="clearCorrect">16</b><span>정답</span></div>
+    <div><b id="clearScore">0</b><span>점수</span></div>
+  </div>
+  <p id="clearNext" style="margin:0 0 16px;font-size:15px"></p>
+  <button class="cta" id="nextBtn">다음 단계</button>
+</div></div>
+
+<!-- pause -->
+<div class="overlay" id="pauseOv"><div class="card">
+  <h2>일시정지</h2>
+  <div class="sub">PAUSED</div>
+  <button class="cta" id="resumeBtn">계속하기</button>
+  <button class="cta ghost" id="quitBtn">처음으로</button>
+</div></div>
+
+<!-- game over / win -->
+<div class="overlay" id="endOv"><div class="card">
+  <div class="big-emoji" id="endEmoji">💥</div>
+  <h2 id="endTitle">게임 오버</h2>
+  <div class="sub" id="endSub">GAME OVER</div>
+  <div class="result">
+    <div><b id="endStage">1</b><span>도달 단계</span></div>
+    <div><b id="endScore">0</b><span>최종 점수</span></div>
+    <div><b id="endBest">0</b><span>최고 점수</span></div>
+  </div>
+  <div class="review" id="review"></div>
+  <button class="cta" id="againBtn">다시 하기</button>
+</div></div>
+
+<script>
+/* ===== QR 코드 설정 =====
+   비워 두면 지금 열린 페이지 주소로 QR 코드를 만듭니다.
+   구글 앱스 스크립트로 배포했다면 웹 앱 주소(…/exec)를 따옴표 안에 넣어 주세요. */
+const SHARE_URL = '';
+</script>
+<script>
+/* QR Code Generator for JavaScript — Copyright (c) 2009 Kazuhiko Arase, MIT license (https://github.com/kazuhikoarase/qrcode-generator) */
+var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],f={},c=function(t,r){o=function(t){for(var r=new Array(t),e=0;e<t;e+=1){r[e]=new Array(t);for(var n=0;n<t;n+=1)r[e][n]=null}return r}(i=4*e+17),l(0,0),l(i-7,0),l(0,i-7),s(),h(),d(t,r),e>=7&&v(t),null==a&&(a=p(e,n,u)),w(a,r)},l=function(t,r){for(var e=-1;e<=7;e+=1)if(!(t+e<=-1||i<=t+e))for(var n=-1;n<=7;n+=1)r+n<=-1||i<=r+n||(o[t+e][r+n]=0<=e&&e<=6&&(0==n||6==n)||0<=n&&n<=6&&(0==e||6==e)||2<=e&&e<=4&&2<=n&&n<=4)},h=function(){for(var t=8;t<i-8;t+=1)null==o[t][6]&&(o[t][6]=t%2==0);for(var r=8;r<i-8;r+=1)null==o[6][r]&&(o[6][r]=r%2==0)},s=function(){for(var t=B.getPatternPosition(e),r=0;r<t.length;r+=1)for(var n=0;n<t.length;n+=1){var i=t[r],a=t[n];if(null==o[i][a])for(var u=-2;u<=2;u+=1)for(var f=-2;f<=2;f+=1)o[i+u][a+f]=-2==u||2==u||-2==f||2==f||0==u&&0==f}},v=function(t){for(var r=B.getBCHTypeNumber(e),n=0;n<18;n+=1){var a=!t&&1==(r>>n&1);o[Math.floor(n/3)][n%3+i-8-3]=a}for(n=0;n<18;n+=1){a=!t&&1==(r>>n&1);o[n%3+i-8-3][Math.floor(n/3)]=a}},d=function(t,r){for(var e=n<<3|r,a=B.getBCHTypeInfo(e),u=0;u<15;u+=1){var f=!t&&1==(a>>u&1);u<6?o[u][8]=f:u<8?o[u+1][8]=f:o[i-15+u][8]=f}for(u=0;u<15;u+=1){f=!t&&1==(a>>u&1);u<8?o[8][i-u-1]=f:u<9?o[8][15-u-1+1]=f:o[8][15-u-1]=f}o[i-8][8]=!t},w=function(t,r){for(var e=-1,n=i-1,a=7,u=0,f=B.getMaskFunction(r),c=i-1;c>0;c-=2)for(6==c&&(c-=1);;){for(var g=0;g<2;g+=1)if(null==o[n][c-g]){var l=!1;u<t.length&&(l=1==(t[u]>>>a&1)),f(n,c-g)&&(l=!l),o[n][c-g]=l,-1==(a-=1)&&(u+=1,a=7)}if((n+=e)<0||i<=n){n-=e,e=-e;break}}},p=function(t,r,e){for(var n=A.getRSBlocks(t,r),o=b(),i=0;i<e.length;i+=1){var a=e[i];o.put(a.getMode(),4),o.put(a.getLength(),B.getLengthInBits(a.getMode(),t)),a.write(o)}var u=0;for(i=0;i<n.length;i+=1)u+=n[i].dataCount;if(o.getLengthInBits()>8*u)throw"code length overflow. ("+o.getLengthInBits()+">"+8*u+")";for(o.getLengthInBits()+4<=8*u&&o.put(0,4);o.getLengthInBits()%8!=0;)o.putBit(!1);for(;!(o.getLengthInBits()>=8*u||(o.put(236,8),o.getLengthInBits()>=8*u));)o.put(17,8);return function(t,r){for(var e=0,n=0,o=0,i=new Array(r.length),a=new Array(r.length),u=0;u<r.length;u+=1){var f=r[u].dataCount,c=r[u].totalCount-f;n=Math.max(n,f),o=Math.max(o,c),i[u]=new Array(f);for(var g=0;g<i[u].length;g+=1)i[u][g]=255&t.getBuffer()[g+e];e+=f;var l=B.getErrorCorrectPolynomial(c),h=k(i[u],l.getLength()-1).mod(l);for(a[u]=new Array(l.getLength()-1),g=0;g<a[u].length;g+=1){var s=g+h.getLength()-a[u].length;a[u][g]=s>=0?h.getAt(s):0}}var v=0;for(g=0;g<r.length;g+=1)v+=r[g].totalCount;var d=new Array(v),w=0;for(g=0;g<n;g+=1)for(u=0;u<r.length;u+=1)g<i[u].length&&(d[w]=i[u][g],w+=1);for(g=0;g<o;g+=1)for(u=0;u<r.length;u+=1)g<a[u].length&&(d[w]=a[u][g],w+=1);return d}(o,n)};f.addData=function(t,r){var e=null;switch(r=r||"Byte"){case"Numeric":e=M(t);break;case"Alphanumeric":e=x(t);break;case"Byte":e=m(t);break;case"Kanji":e=L(t);break;default:throw"mode:"+r}u.push(e),a=null},f.isDark=function(t,r){if(t<0||i<=t||r<0||i<=r)throw t+","+r;return o[t][r]},f.getModuleCount=function(){return i},f.make=function(){if(e<1){for(var t=1;t<40;t++){for(var r=A.getRSBlocks(t,n),o=b(),i=0;i<u.length;i++){var a=u[i];o.put(a.getMode(),4),o.put(a.getLength(),B.getLengthInBits(a.getMode(),t)),a.write(o)}var g=0;for(i=0;i<r.length;i++)g+=r[i].dataCount;if(o.getLengthInBits()<=8*g)break}e=t}c(!1,function(){for(var t=0,r=0,e=0;e<8;e+=1){c(!0,e);var n=B.getLostPoint(f);(0==e||t>n)&&(t=n,r=e)}return r}())},f.createTableTag=function(t,r){t=t||2;var e="";e+='<table style="',e+=" border-width: 0px; border-style: none;",e+=" border-collapse: collapse;",e+=" padding: 0px; margin: "+(r=void 0===r?4*t:r)+"px;",e+='">',e+="<tbody>";for(var n=0;n<f.getModuleCount();n+=1){e+="<tr>";for(var o=0;o<f.getModuleCount();o+=1)e+='<td style="',e+=" border-width: 0px; border-style: none;",e+=" border-collapse: collapse;",e+=" padding: 0px; margin: 0px;",e+=" width: "+t+"px;",e+=" height: "+t+"px;",e+=" background-color: ",e+=f.isDark(n,o)?"#000000":"#ffffff",e+=";",e+='"/>';e+="</tr>"}return e+="</tbody>",e+="</table>"},f.createSvgTag=function(t,r,e,n){var o={};"object"==typeof arguments[0]&&(t=(o=arguments[0]).cellSize,r=o.margin,e=o.alt,n=o.title),t=t||2,r=void 0===r?4*t:r,(e="string"==typeof e?{text:e}:e||{}).text=e.text||null,e.id=e.text?e.id||"qrcode-description":null,(n="string"==typeof n?{text:n}:n||{}).text=n.text||null,n.id=n.text?n.id||"qrcode-title":null;var i,a,u,c,g=f.getModuleCount()*t+2*r,l="";for(c="l"+t+",0 0,"+t+" -"+t+",0 0,-"+t+"z ",l+='<svg version="1.1" xmlns="http://www.w3.org/2000/svg"',l+=o.scalable?"":' width="'+g+'px" height="'+g+'px"',l+=' viewBox="0 0 '+g+" "+g+'" ',l+=' preserveAspectRatio="xMinYMin meet"',l+=n.text||e.text?' role="img" aria-labelledby="'+y([n.id,e.id].join(" ").trim())+'"':"",l+=">",l+=n.text?'<title id="'+y(n.id)+'">'+y(n.text)+"</title>":"",l+=e.text?'<description id="'+y(e.id)+'">'+y(e.text)+"</description>":"",l+='<rect width="100%" height="100%" fill="white" cx="0" cy="0"/>',l+='<path d="',a=0;a<f.getModuleCount();a+=1)for(u=a*t+r,i=0;i<f.getModuleCount();i+=1)f.isDark(a,i)&&(l+="M"+(i*t+r)+","+u+c);return l+='" stroke="transparent" fill="black"/>',l+="</svg>"},f.createDataURL=function(t,r){t=t||2,r=void 0===r?4*t:r;var e=f.getModuleCount()*t+2*r,n=r,o=e-r;return I(e,e,function(r,e){if(n<=r&&r<o&&n<=e&&e<o){var i=Math.floor((r-n)/t),a=Math.floor((e-n)/t);return f.isDark(a,i)?0:1}return 1})},f.createImgTag=function(t,r,e){t=t||2,r=void 0===r?4*t:r;var n=f.getModuleCount()*t+2*r,o="";return o+="<img",o+=' src="',o+=f.createDataURL(t,r),o+='"',o+=' width="',o+=n,o+='"',o+=' height="',o+=n,o+='"',e&&(o+=' alt="',o+=y(e),o+='"'),o+="/>"};var y=function(t){for(var r="",e=0;e<t.length;e+=1){var n=t.charAt(e);switch(n){case"<":r+="&lt;";break;case">":r+="&gt;";break;case"&":r+="&amp;";break;case'"':r+="&quot;";break;default:r+=n}}return r};return f.createASCII=function(t,r){if((t=t||1)<2)return function(t){t=void 0===t?2:t;var r,e,n,o,i,a=1*f.getModuleCount()+2*t,u=t,c=a-t,g={"██":"█","█ ":"▀"," █":"▄","  ":" "},l={"██":"▀","█ ":"▀"," █":" ","  ":" "},h="";for(r=0;r<a;r+=2){for(n=Math.floor((r-u)/1),o=Math.floor((r+1-u)/1),e=0;e<a;e+=1)i="█",u<=e&&e<c&&u<=r&&r<c&&f.isDark(n,Math.floor((e-u)/1))&&(i=" "),u<=e&&e<c&&u<=r+1&&r+1<c&&f.isDark(o,Math.floor((e-u)/1))?i+=" ":i+="█",h+=t<1&&r+1>=c?l[i]:g[i];h+="\n"}return a%2&&t>0?h.substring(0,h.length-a-1)+Array(a+1).join("▀"):h.substring(0,h.length-1)}(r);t-=1,r=void 0===r?2*t:r;var e,n,o,i,a=f.getModuleCount()*t+2*r,u=r,c=a-r,g=Array(t+1).join("██"),l=Array(t+1).join("  "),h="",s="";for(e=0;e<a;e+=1){for(o=Math.floor((e-u)/t),s="",n=0;n<a;n+=1)i=1,u<=n&&n<c&&u<=e&&e<c&&f.isDark(o,Math.floor((n-u)/t))&&(i=0),s+=i?g:l;for(o=0;o<t;o+=1)h+=s+"\n"}return h.substring(0,h.length-1)},f.renderTo2dContext=function(t,r){r=r||2;for(var e=f.getModuleCount(),n=0;n<e;n++)for(var o=0;o<e;o++)t.fillStyle=f.isDark(n,o)?"black":"white",t.fillRect(n*r,o*r,r,r)},f};t.stringToBytes=(t.stringToBytesFuncs={default:function(t){for(var r=[],e=0;e<t.length;e+=1){var n=t.charCodeAt(e);r.push(255&n)}return r}}).default,t.createStringToBytes=function(t,r){var e=function(){for(var e=S(t),n=function(){var t=e.read();if(-1==t)throw"eof";return t},o=0,i={};;){var a=e.read();if(-1==a)break;var u=n(),f=n()<<8|n();i[String.fromCharCode(a<<8|u)]=f,o+=1}if(o!=r)throw o+" != "+r;return i}(),n="?".charCodeAt(0);return function(t){for(var r=[],o=0;o<t.length;o+=1){var i=t.charCodeAt(o);if(i<128)r.push(i);else{var a=e[t.charAt(o)];"number"==typeof a?(255&a)==a?r.push(a):(r.push(a>>>8),r.push(255&a)):r.push(n)}}return r}};var r,e,n,o,i,a=1,u=2,f=4,c=8,g={L:1,M:0,Q:3,H:2},l=0,h=1,s=2,v=3,d=4,w=5,p=6,y=7,B=(r=[[],[6,18],[6,22],[6,26],[6,30],[6,34],[6,22,38],[6,24,42],[6,26,46],[6,28,50],[6,30,54],[6,32,58],[6,34,62],[6,26,46,66],[6,26,48,70],[6,26,50,74],[6,30,54,78],[6,30,56,82],[6,30,58,86],[6,34,62,90],[6,28,50,72,94],[6,26,50,74,98],[6,30,54,78,102],[6,28,54,80,106],[6,32,58,84,110],[6,30,58,86,114],[6,34,62,90,118],[6,26,50,74,98,122],[6,30,54,78,102,126],[6,26,52,78,104,130],[6,30,56,82,108,134],[6,34,60,86,112,138],[6,30,58,86,114,142],[6,34,62,90,118,146],[6,30,54,78,102,126,150],[6,24,50,76,102,128,154],[6,28,54,80,106,132,158],[6,32,58,84,110,136,162],[6,26,54,82,110,138,166],[6,30,58,86,114,142,170]],e=1335,n=7973,i=function(t){for(var r=0;0!=t;)r+=1,t>>>=1;return r},(o={}).getBCHTypeInfo=function(t){for(var r=t<<10;i(r)-i(e)>=0;)r^=e<<i(r)-i(e);return 21522^(t<<10|r)},o.getBCHTypeNumber=function(t){for(var r=t<<12;i(r)-i(n)>=0;)r^=n<<i(r)-i(n);return t<<12|r},o.getPatternPosition=function(t){return r[t-1]},o.getMaskFunction=function(t){switch(t){case l:return function(t,r){return(t+r)%2==0};case h:return function(t,r){return t%2==0};case s:return function(t,r){return r%3==0};case v:return function(t,r){return(t+r)%3==0};case d:return function(t,r){return(Math.floor(t/2)+Math.floor(r/3))%2==0};case w:return function(t,r){return t*r%2+t*r%3==0};case p:return function(t,r){return(t*r%2+t*r%3)%2==0};case y:return function(t,r){return(t*r%3+(t+r)%2)%2==0};default:throw"bad maskPattern:"+t}},o.getErrorCorrectPolynomial=function(t){for(var r=k([1],0),e=0;e<t;e+=1)r=r.multiply(k([1,C.gexp(e)],0));return r},o.getLengthInBits=function(t,r){if(1<=r&&r<10)switch(t){case a:return 10;case u:return 9;case f:case c:return 8;default:throw"mode:"+t}else if(r<27)switch(t){case a:return 12;case u:return 11;case f:return 16;case c:return 10;default:throw"mode:"+t}else{if(!(r<41))throw"type:"+r;switch(t){case a:return 14;case u:return 13;case f:return 16;case c:return 12;default:throw"mode:"+t}}},o.getLostPoint=function(t){for(var r=t.getModuleCount(),e=0,n=0;n<r;n+=1)for(var o=0;o<r;o+=1){for(var i=0,a=t.isDark(n,o),u=-1;u<=1;u+=1)if(!(n+u<0||r<=n+u))for(var f=-1;f<=1;f+=1)o+f<0||r<=o+f||0==u&&0==f||a==t.isDark(n+u,o+f)&&(i+=1);i>5&&(e+=3+i-5)}for(n=0;n<r-1;n+=1)for(o=0;o<r-1;o+=1){var c=0;t.isDark(n,o)&&(c+=1),t.isDark(n+1,o)&&(c+=1),t.isDark(n,o+1)&&(c+=1),t.isDark(n+1,o+1)&&(c+=1),0!=c&&4!=c||(e+=3)}for(n=0;n<r;n+=1)for(o=0;o<r-6;o+=1)t.isDark(n,o)&&!t.isDark(n,o+1)&&t.isDark(n,o+2)&&t.isDark(n,o+3)&&t.isDark(n,o+4)&&!t.isDark(n,o+5)&&t.isDark(n,o+6)&&(e+=40);for(o=0;o<r;o+=1)for(n=0;n<r-6;n+=1)t.isDark(n,o)&&!t.isDark(n+1,o)&&t.isDark(n+2,o)&&t.isDark(n+3,o)&&t.isDark(n+4,o)&&!t.isDark(n+5,o)&&t.isDark(n+6,o)&&(e+=40);var g=0;for(o=0;o<r;o+=1)for(n=0;n<r;n+=1)t.isDark(n,o)&&(g+=1);return e+=Math.abs(100*g/r/r-50)/5*10},o),C=function(){for(var t=new Array(256),r=new Array(256),e=0;e<8;e+=1)t[e]=1<<e;for(e=8;e<256;e+=1)t[e]=t[e-4]^t[e-5]^t[e-6]^t[e-8];for(e=0;e<255;e+=1)r[t[e]]=e;var n={glog:function(t){if(t<1)throw"glog("+t+")";return r[t]},gexp:function(r){for(;r<0;)r+=255;for(;r>=256;)r-=255;return t[r]}};return n}();function k(t,r){if(void 0===t.length)throw t.length+"/"+r;var e=function(){for(var e=0;e<t.length&&0==t[e];)e+=1;for(var n=new Array(t.length-e+r),o=0;o<t.length-e;o+=1)n[o]=t[o+e];return n}(),n={getAt:function(t){return e[t]},getLength:function(){return e.length},multiply:function(t){for(var r=new Array(n.getLength()+t.getLength()-1),e=0;e<n.getLength();e+=1)for(var o=0;o<t.getLength();o+=1)r[e+o]^=C.gexp(C.glog(n.getAt(e))+C.glog(t.getAt(o)));return k(r,0)},mod:function(t){if(n.getLength()-t.getLength()<0)return n;for(var r=C.glog(n.getAt(0))-C.glog(t.getAt(0)),e=new Array(n.getLength()),o=0;o<n.getLength();o+=1)e[o]=n.getAt(o);for(o=0;o<t.getLength();o+=1)e[o]^=C.gexp(C.glog(t.getAt(o))+r);return k(e,0).mod(t)}};return n}var A=function(){var t=[[1,26,19],[1,26,16],[1,26,13],[1,26,9],[1,44,34],[1,44,28],[1,44,22],[1,44,16],[1,70,55],[1,70,44],[2,35,17],[2,35,13],[1,100,80],[2,50,32],[2,50,24],[4,25,9],[1,134,108],[2,67,43],[2,33,15,2,34,16],[2,33,11,2,34,12],[2,86,68],[4,43,27],[4,43,19],[4,43,15],[2,98,78],[4,49,31],[2,32,14,4,33,15],[4,39,13,1,40,14],[2,121,97],[2,60,38,2,61,39],[4,40,18,2,41,19],[4,40,14,2,41,15],[2,146,116],[3,58,36,2,59,37],[4,36,16,4,37,17],[4,36,12,4,37,13],[2,86,68,2,87,69],[4,69,43,1,70,44],[6,43,19,2,44,20],[6,43,15,2,44,16],[4,101,81],[1,80,50,4,81,51],[4,50,22,4,51,23],[3,36,12,8,37,13],[2,116,92,2,117,93],[6,58,36,2,59,37],[4,46,20,6,47,21],[7,42,14,4,43,15],[4,133,107],[8,59,37,1,60,38],[8,44,20,4,45,21],[12,33,11,4,34,12],[3,145,115,1,146,116],[4,64,40,5,65,41],[11,36,16,5,37,17],[11,36,12,5,37,13],[5,109,87,1,110,88],[5,65,41,5,66,42],[5,54,24,7,55,25],[11,36,12,7,37,13],[5,122,98,1,123,99],[7,73,45,3,74,46],[15,43,19,2,44,20],[3,45,15,13,46,16],[1,135,107,5,136,108],[10,74,46,1,75,47],[1,50,22,15,51,23],[2,42,14,17,43,15],[5,150,120,1,151,121],[9,69,43,4,70,44],[17,50,22,1,51,23],[2,42,14,19,43,15],[3,141,113,4,142,114],[3,70,44,11,71,45],[17,47,21,4,48,22],[9,39,13,16,40,14],[3,135,107,5,136,108],[3,67,41,13,68,42],[15,54,24,5,55,25],[15,43,15,10,44,16],[4,144,116,4,145,117],[17,68,42],[17,50,22,6,51,23],[19,46,16,6,47,17],[2,139,111,7,140,112],[17,74,46],[7,54,24,16,55,25],[34,37,13],[4,151,121,5,152,122],[4,75,47,14,76,48],[11,54,24,14,55,25],[16,45,15,14,46,16],[6,147,117,4,148,118],[6,73,45,14,74,46],[11,54,24,16,55,25],[30,46,16,2,47,17],[8,132,106,4,133,107],[8,75,47,13,76,48],[7,54,24,22,55,25],[22,45,15,13,46,16],[10,142,114,2,143,115],[19,74,46,4,75,47],[28,50,22,6,51,23],[33,46,16,4,47,17],[8,152,122,4,153,123],[22,73,45,3,74,46],[8,53,23,26,54,24],[12,45,15,28,46,16],[3,147,117,10,148,118],[3,73,45,23,74,46],[4,54,24,31,55,25],[11,45,15,31,46,16],[7,146,116,7,147,117],[21,73,45,7,74,46],[1,53,23,37,54,24],[19,45,15,26,46,16],[5,145,115,10,146,116],[19,75,47,10,76,48],[15,54,24,25,55,25],[23,45,15,25,46,16],[13,145,115,3,146,116],[2,74,46,29,75,47],[42,54,24,1,55,25],[23,45,15,28,46,16],[17,145,115],[10,74,46,23,75,47],[10,54,24,35,55,25],[19,45,15,35,46,16],[17,145,115,1,146,116],[14,74,46,21,75,47],[29,54,24,19,55,25],[11,45,15,46,46,16],[13,145,115,6,146,116],[14,74,46,23,75,47],[44,54,24,7,55,25],[59,46,16,1,47,17],[12,151,121,7,152,122],[12,75,47,26,76,48],[39,54,24,14,55,25],[22,45,15,41,46,16],[6,151,121,14,152,122],[6,75,47,34,76,48],[46,54,24,10,55,25],[2,45,15,64,46,16],[17,152,122,4,153,123],[29,74,46,14,75,47],[49,54,24,10,55,25],[24,45,15,46,46,16],[4,152,122,18,153,123],[13,74,46,32,75,47],[48,54,24,14,55,25],[42,45,15,32,46,16],[20,147,117,4,148,118],[40,75,47,7,76,48],[43,54,24,22,55,25],[10,45,15,67,46,16],[19,148,118,6,149,119],[18,75,47,31,76,48],[34,54,24,34,55,25],[20,45,15,61,46,16]],r=function(t,r){var e={};return e.totalCount=t,e.dataCount=r,e},e={};return e.getRSBlocks=function(e,n){var o=function(r,e){switch(e){case g.L:return t[4*(r-1)+0];case g.M:return t[4*(r-1)+1];case g.Q:return t[4*(r-1)+2];case g.H:return t[4*(r-1)+3];default:return}}(e,n);if(void 0===o)throw"bad rs block @ typeNumber:"+e+"/errorCorrectionLevel:"+n;for(var i=o.length/3,a=[],u=0;u<i;u+=1)for(var f=o[3*u+0],c=o[3*u+1],l=o[3*u+2],h=0;h<f;h+=1)a.push(r(c,l));return a},e}(),b=function(){var t=[],r=0,e={getBuffer:function(){return t},getAt:function(r){var e=Math.floor(r/8);return 1==(t[e]>>>7-r%8&1)},put:function(t,r){for(var n=0;n<r;n+=1)e.putBit(1==(t>>>r-n-1&1))},getLengthInBits:function(){return r},putBit:function(e){var n=Math.floor(r/8);t.length<=n&&t.push(0),e&&(t[n]|=128>>>r%8),r+=1}};return e},M=function(t){var r=a,e=t,n={getMode:function(){return r},getLength:function(t){return e.length},write:function(t){for(var r=e,n=0;n+2<r.length;)t.put(o(r.substring(n,n+3)),10),n+=3;n<r.length&&(r.length-n==1?t.put(o(r.substring(n,n+1)),4):r.length-n==2&&t.put(o(r.substring(n,n+2)),7))}},o=function(t){for(var r=0,e=0;e<t.length;e+=1)r=10*r+i(t.charAt(e));return r},i=function(t){if("0"<=t&&t<="9")return t.charCodeAt(0)-"0".charCodeAt(0);throw"illegal char :"+t};return n},x=function(t){var r=u,e=t,n={getMode:function(){return r},getLength:function(t){return e.length},write:function(t){for(var r=e,n=0;n+1<r.length;)t.put(45*o(r.charAt(n))+o(r.charAt(n+1)),11),n+=2;n<r.length&&t.put(o(r.charAt(n)),6)}},o=function(t){if("0"<=t&&t<="9")return t.charCodeAt(0)-"0".charCodeAt(0);if("A"<=t&&t<="Z")return t.charCodeAt(0)-"A".charCodeAt(0)+10;switch(t){case" ":return 36;case"$":return 37;case"%":return 38;case"*":return 39;case"+":return 40;case"-":return 41;case".":return 42;case"/":return 43;case":":return 44;default:throw"illegal char :"+t}};return n},m=function(r){var e=f,n=t.stringToBytes(r),o={getMode:function(){return e},getLength:function(t){return n.length},write:function(t){for(var r=0;r<n.length;r+=1)t.put(n[r],8)}};return o},L=function(r){var e=c,n=t.stringToBytesFuncs.SJIS;if(!n)throw"sjis not supported.";!function(){var t=n("友");if(2!=t.length||38726!=(t[0]<<8|t[1]))throw"sjis not supported."}();var o=n(r),i={getMode:function(){return e},getLength:function(t){return~~(o.length/2)},write:function(t){for(var r=o,e=0;e+1<r.length;){var n=(255&r[e])<<8|255&r[e+1];if(33088<=n&&n<=40956)n-=33088;else{if(!(57408<=n&&n<=60351))throw"illegal char at "+(e+1)+"/"+n;n-=49472}n=192*(n>>>8&255)+(255&n),t.put(n,13),e+=2}if(e<r.length)throw"illegal char at "+(e+1)}};return i},D=function(){var t=[],r={writeByte:function(r){t.push(255&r)},writeShort:function(t){r.writeByte(t),r.writeByte(t>>>8)},writeBytes:function(t,e,n){e=e||0,n=n||t.length;for(var o=0;o<n;o+=1)r.writeByte(t[o+e])},writeString:function(t){for(var e=0;e<t.length;e+=1)r.writeByte(t.charCodeAt(e))},toByteArray:function(){return t},toString:function(){var r="";r+="[";for(var e=0;e<t.length;e+=1)e>0&&(r+=","),r+=t[e];return r+="]"}};return r},S=function(t){var r=t,e=0,n=0,o=0,i={read:function(){for(;o<8;){if(e>=r.length){if(0==o)return-1;throw"unexpected end of file./"+o}var t=r.charAt(e);if(e+=1,"="==t)return o=0,-1;t.match(/^\s$/)||(n=n<<6|a(t.charCodeAt(0)),o+=6)}var i=n>>>o-8&255;return o-=8,i}},a=function(t){if(65<=t&&t<=90)return t-65;if(97<=t&&t<=122)return t-97+26;if(48<=t&&t<=57)return t-48+52;if(43==t)return 62;if(47==t)return 63;throw"c:"+t};return i},I=function(t,r,e){for(var n=function(t,r){var e=t,n=r,o=new Array(t*r),i={setPixel:function(t,r,n){o[r*e+t]=n},write:function(t){t.writeString("GIF87a"),t.writeShort(e),t.writeShort(n),t.writeByte(128),t.writeByte(0),t.writeByte(0),t.writeByte(0),t.writeByte(0),t.writeByte(0),t.writeByte(255),t.writeByte(255),t.writeByte(255),t.writeString(","),t.writeShort(0),t.writeShort(0),t.writeShort(e),t.writeShort(n),t.writeByte(0);var r=a(2);t.writeByte(2);for(var o=0;r.length-o>255;)t.writeByte(255),t.writeBytes(r,o,255),o+=255;t.writeByte(r.length-o),t.writeBytes(r,o,r.length-o),t.writeByte(0),t.writeString(";")}},a=function(t){for(var r=1<<t,e=1+(1<<t),n=t+1,i=u(),a=0;a<r;a+=1)i.add(String.fromCharCode(a));i.add(String.fromCharCode(r)),i.add(String.fromCharCode(e));var f,c,g,l=D(),h=(f=l,c=0,g=0,{write:function(t,r){if(t>>>r!=0)throw"length over";for(;c+r>=8;)f.writeByte(255&(t<<c|g)),r-=8-c,t>>>=8-c,g=0,c=0;g|=t<<c,c+=r},flush:function(){c>0&&f.writeByte(g)}});h.write(r,n);var s=0,v=String.fromCharCode(o[s]);for(s+=1;s<o.length;){var d=String.fromCharCode(o[s]);s+=1,i.contains(v+d)?v+=d:(h.write(i.indexOf(v),n),i.size()<4095&&(i.size()==1<<n&&(n+=1),i.add(v+d)),v=d)}return h.write(i.indexOf(v),n),h.write(e,n),h.flush(),l.toByteArray()},u=function(){var t={},r=0,e={add:function(n){if(e.contains(n))throw"dup key:"+n;t[n]=r,r+=1},size:function(){return r},indexOf:function(r){return t[r]},contains:function(r){return void 0!==t[r]}};return e};return i}(t,r),o=0;o<r;o+=1)for(var i=0;i<t;i+=1)n.setPixel(i,o,e(i,o));var a=D();n.write(a);for(var u=function(){var t=0,r=0,e=0,n="",o={},i=function(t){n+=String.fromCharCode(a(63&t))},a=function(t){if(t<0);else{if(t<26)return 65+t;if(t<52)return t-26+97;if(t<62)return t-52+48;if(62==t)return 43;if(63==t)return 47}throw"n:"+t};return o.writeByte=function(n){for(t=t<<8|255&n,r+=8,e+=1;r>=6;)i(t>>>r-6),r-=6},o.flush=function(){if(r>0&&(i(t<<6-r),t=0,r=0),e%3!=0)for(var o=3-e%3,a=0;a<o;a+=1)n+="="},o.toString=function(){return n},o}(),f=a.toByteArray(),c=0;c<f.length;c+=1)u.writeByte(f[c]);return u.flush(),"data:image/gif;base64,"+u};return t}();qrcode.stringToBytesFuncs["UTF-8"]=function(t){return function(t){for(var r=[],e=0;e<t.length;e++){var n=t.charCodeAt(e);n<128?r.push(n):n<2048?r.push(192|n>>6,128|63&n):n<55296||n>=57344?r.push(224|n>>12,128|n>>6&63,128|63&n):(e++,n=65536+((1023&n)<<10|1023&t.charCodeAt(e)),r.push(240|n>>18,128|n>>12&63,128|n>>6&63,128|63&n))}return r}(t)},function(t){"function"==typeof define&&define.amd?define([],t):"object"==typeof exports&&(module.exports=t())}(function(){return qrcode});
+</script>
+<script>
+/* 경계 데이터: 통계청(KOSTAT) 2013 시도 경계(southkorea-maps, 단순화본) 가공
+   - 광주광역시 + 전라남도 통합
+   - 2023년 7월 군위군(경북→대구) 편입 반영
+   - 강원·전북은 현행 명칭(특별자치도) 사용 */
+const REGIONS = [{"id": "39", "s": "제주", "f": "제주특별자치도", "d": "M198.8,517.8L200.1,520.1L199.7,521.4L198.2,521.0L197.6,519.9ZM184.7,513.6L186.2,514.6L188.5,514.3L188.8,515.7L190.9,517.6L192.1,517.2L194.5,517.7L195.6,520.2L194.7,521.6L195.3,523.0L197.3,522.9L197.6,524.1L196.5,525.1L195.0,529.7L194.9,531.2L193.6,531.6L192.2,533.2L191.8,535.0L189.9,537.0L190.2,537.8L189.2,539.5L186.9,540.2L184.5,539.7L181.8,542.5L180.8,542.5L177.5,543.4L174.9,543.2L173.4,543.8L171.6,546.2L169.9,546.7L168.9,545.9L165.8,546.6L163.7,546.3L162.7,547.3L161.0,547.3L159.6,548.1L158.0,546.3L156.4,547.1L154.9,545.9L152.6,547.2L147.4,546.5L145.6,548.1L145.2,549.7L143.5,550.9L141.7,549.0L140.3,546.9L137.7,545.7L136.3,544.4L134.4,541.1L134.9,540.4L134.6,537.9L135.0,535.7L136.9,533.8L138.7,532.7L139.5,531.2L140.6,530.7L142.5,528.6L142.5,526.9L146.2,525.2L146.4,523.7L148.7,523.6L152.7,521.3L153.4,521.9L160.4,519.3L161.4,518.2L163.2,518.7L165.2,517.2L165.9,518.2L168.6,517.6L169.8,516.5L172.7,516.5L173.6,514.7L174.8,515.1L179.6,514.7L180.2,514.2L182.7,514.4Z", "lx": 165.8, "ly": 532.3}, {"id": "38", "s": "경남", "f": "경상남도", "d": "M313.3,309.2L314.2,309.6L318.3,308.0L319.5,306.5L322.6,306.8L324.2,306.4L324.5,302.8L325.9,302.1L326.8,305.2L326.7,307.9L328.5,308.8L330.6,311.7L332.4,312.3L336.6,310.5L339.3,310.9L340.2,312.5L342.0,312.2L344.9,313.5L347.0,313.7L348.1,311.5L350.8,310.6L352.4,310.6L353.9,308.2L357.1,306.5L359.2,306.8L362.8,309.5L364.5,308.3L365.9,308.8L366.3,310.2L365.9,311.9L363.9,313.4L361.9,314.2L363.8,317.4L366.1,317.8L372.9,320.8L373.1,322.3L375.6,325.4L377.2,326.8L378.6,327.1L380.1,326.4L382.0,329.4L380.7,331.5L379.9,334.2L378.4,335.2L376.2,333.9L374.5,335.8L373.3,339.4L371.4,340.0L370.2,341.3L369.1,340.8L368.3,342.3L365.3,343.0L364.0,346.9L358.0,348.7L354.9,348.9L353.8,350.1L354.7,352.1L353.4,353.6L351.6,354.5L347.6,354.5L348.2,356.1L350.7,357.4L351.5,359.6L348.2,361.4L346.4,360.1L342.7,361.1L340.2,359.8L339.0,355.3L337.0,357.3L334.7,355.4L333.0,355.8L331.4,353.1L330.7,349.3L329.0,351.9L332.0,357.0L332.1,359.9L333.7,361.3L334.8,363.5L332.2,364.8L330.1,365.2L328.7,363.4L328.8,362.0L326.6,359.1L325.3,360.6L322.9,359.6L321.2,360.6L320.7,363.2L319.0,363.1L317.9,364.8L316.6,364.1L314.1,365.4L314.8,366.8L319.4,365.2L319.6,363.3L322.4,363.9L321.5,366.2L324.0,368.9L322.1,371.1L320.8,371.6L318.9,370.9L318.9,374.1L318.2,374.6L318.4,377.1L317.4,380.8L318.3,382.6L319.8,378.8L321.3,381.6L320.2,382.6L319.9,385.7L317.6,387.0L319.1,387.6L319.1,390.0L318.6,392.4L317.7,393.8L316.2,394.1L314.8,391.3L313.8,390.8L314.0,388.8L310.8,387.5L312.3,386.3L313.8,387.7L313.9,385.1L315.2,383.9L313.7,382.2L312.7,383.3L309.4,381.9L307.5,380.1L308.2,379.4L312.1,379.4L311.4,377.0L310.3,375.9L307.6,376.7L307.6,379.1L306.2,379.9L304.8,379.0L305.1,376.9L302.8,375.9L299.2,376.6L299.8,377.9L299.3,379.1L299.7,380.9L293.2,379.9L287.8,377.5L285.7,374.7L287.5,372.5L286.5,370.2L287.3,368.7L285.4,367.0L284.0,367.9L284.7,369.5L284.6,371.1L282.5,371.4L281.9,372.5L280.2,371.5L279.1,372.6L277.8,371.0L277.5,369.0L275.5,373.3L275.6,374.5L273.2,375.6L270.1,375.3L266.0,376.3L264.3,373.0L265.4,371.5L266.1,368.6L264.9,367.4L264.6,365.3L262.3,364.1L262.1,362.5L260.6,362.1L258.6,360.0L258.7,357.3L252.7,351.5L252.5,346.6L251.8,344.1L250.6,343.5L249.1,339.4L250.3,339.2L252.6,337.1L252.8,335.9L251.8,333.7L254.2,329.8L256.0,328.6L256.4,325.5L254.6,325.3L253.9,324.1L253.9,322.5L255.2,321.7L253.1,317.8L252.9,316.9L250.2,314.9L249.9,313.8L251.8,311.8L252.0,309.6L253.2,308.5L252.6,306.1L253.3,304.0L254.1,303.3L254.6,300.5L255.9,299.3L255.9,294.4L259.1,291.4L260.6,290.6L262.7,286.0L264.9,286.4L266.2,285.1L267.9,284.9L269.6,283.3L270.5,283.6L271.3,281.3L274.2,278.8L274.0,281.0L274.7,281.6L276.5,281.1L277.7,282.5L277.9,284.7L279.4,284.2L281.0,285.2L282.1,284.6L283.1,286.5L284.3,287.4L285.9,286.7L287.4,287.4L289.0,286.2L293.4,288.1L293.2,289.9L293.8,291.4L295.7,291.7L296.6,294.0L298.5,294.9L299.6,298.0L299.7,301.9L297.9,302.9L296.6,303.0L296.6,305.0L298.3,304.5L299.6,305.9L302.4,306.2L303.0,304.7L304.5,306.0L305.9,305.1L308.1,304.8L312.0,306.1ZM338.4,366.3L339.5,367.3L341.0,367.1L341.7,368.5L340.2,369.7L339.6,372.4L342.2,375.6L341.5,376.7L341.9,378.8L341.3,380.3L339.7,381.4L341.1,382.8L342.8,381.2L343.5,383.5L340.1,386.3L343.3,391.1L340.7,390.9L340.7,389.1L339.3,389.6L337.8,389.0L337.3,391.0L337.9,391.7L335.0,394.0L336.2,396.0L337.4,395.7L338.6,396.5L333.8,397.1L334.6,398.4L332.7,400.2L330.3,398.7L332.1,397.6L332.3,396.8L330.0,396.2L329.0,393.7L327.3,392.8L326.9,391.5L330.2,390.9L330.6,390.1L330.8,387.1L330.1,384.9L327.4,386.9L325.1,389.5L323.9,387.0L322.3,386.3L321.5,382.6L323.5,379.8L325.0,379.3L326.0,377.9L327.7,379.5L330.5,378.9L331.7,380.2L332.8,380.2L331.7,376.7L330.7,375.7L333.5,374.1L335.6,374.0L335.9,372.4L333.6,371.7L334.4,369.4L335.7,368.5L336.2,371.5L337.3,369.7ZM322.5,388.7L323.3,392.1L324.5,393.6L323.1,394.6L321.5,394.2L321.6,392.8L320.6,391.5ZM302.5,405.2L304.8,405.7L305.8,408.4L303.0,408.0L301.4,406.7ZM302.5,386.3L304.7,388.5L303.3,390.3L300.6,389.6L299.5,388.0L300.9,386.5ZM299.2,384.3L300.4,385.1L299.2,387.4L298.0,387.6L296.8,386.1L297.1,384.9ZM286.0,378.4L286.3,380.5L288.8,383.3L288.2,385.7L288.5,387.3L285.3,385.7L285.2,386.4L282.3,386.7L280.8,386.0L280.2,383.3L281.6,382.3L283.0,379.3L283.9,378.4ZM274.9,375.7L276.7,376.3L277.7,378.9L277.1,380.4L275.1,383.1L277.2,387.2L278.7,387.7L279.6,389.8L282.5,387.0L285.9,387.3L288.2,388.1L288.3,390.4L287.5,390.8L287.9,395.8L285.4,398.4L284.5,397.9L282.2,399.2L279.8,399.4L279.0,397.0L279.2,392.6L277.6,392.7L275.6,393.7L276.3,396.7L274.2,398.1L272.6,397.7L271.6,396.0L270.1,395.3L271.4,393.4L270.0,390.0L268.2,386.8L267.7,384.6L269.3,382.9L269.6,380.6L271.2,380.0L271.6,377.7L272.8,376.1Z", "lx": 282.7, "ly": 333.7}, {"id": "37", "s": "경북", "f": "경상북도", "d": "M392.9,302.3L388.7,305.5L385.3,304.9L384.8,303.7L385.5,301.2L384.8,300.2L383.2,299.9L381.0,298.2L377.2,298.8L376.0,297.8L375.2,299.1L371.4,300.1L369.9,302.2L369.7,304.4L370.2,306.3L368.1,305.3L362.8,309.5L359.2,306.8L357.1,306.5L353.9,308.2L352.4,310.6L350.8,310.6L348.1,311.5L347.0,313.7L344.9,313.5L342.0,312.2L340.2,312.5L339.3,310.9L336.6,310.5L332.4,312.3L330.6,311.7L328.5,308.8L326.7,307.9L326.8,305.2L325.9,302.1L327.3,298.4L330.3,296.4L333.2,296.6L332.7,297.8L333.7,300.0L334.9,299.7L337.1,298.3L338.6,298.1L339.3,297.1L339.6,294.5L338.5,291.3L341.3,289.7L340.7,287.6L344.1,284.6L345.1,281.9L344.5,278.8L343.1,277.5L343.6,275.9L343.1,274.7L343.7,273.2L342.5,271.8L342.0,269.8L339.2,268.8L333.3,269.7L331.1,272.4L328.3,273.2L326.0,272.7L326.6,276.3L325.7,278.5L323.2,280.7L321.8,280.8L321.1,279.6L321.8,276.7L319.0,276.8L317.2,278.2L316.0,281.4L314.5,283.8L314.9,285.3L317.5,285.2L320.6,286.2L322.0,287.6L321.3,289.5L317.3,289.4L316.3,290.6L314.6,294.0L315.1,295.7L318.3,297.8L318.4,300.0L317.1,301.0L312.4,299.6L311.7,300.0L312.1,302.2L314.2,304.8L315.9,306.1L314.5,309.1L313.3,309.2L312.0,306.1L308.1,304.8L305.9,305.1L304.5,306.0L303.0,304.7L302.4,306.2L299.6,305.9L298.3,304.5L296.6,305.0L296.6,303.0L297.9,302.9L299.7,301.9L299.6,298.0L298.5,294.9L296.6,294.0L295.7,291.7L293.8,291.4L293.2,289.9L293.4,288.1L289.0,286.2L287.4,287.4L285.9,286.7L284.3,287.4L283.1,286.5L282.1,284.6L281.0,285.2L279.4,284.2L277.9,284.7L277.7,282.5L276.5,281.1L274.7,281.6L274.0,281.0L274.2,278.8L273.8,277.5L275.9,276.2L274.8,271.8L273.3,270.6L273.4,268.1L275.5,266.4L276.6,264.9L278.1,265.2L280.2,263.5L279.9,260.8L280.7,258.5L282.3,257.4L283.0,255.0L281.4,251.5L282.2,250.3L284.4,249.4L286.4,250.9L287.6,250.2L287.4,248.8L285.8,246.3L287.1,244.6L284.2,243.1L281.9,243.9L280.7,245.2L279.2,244.6L277.7,242.5L274.6,241.1L273.6,242.8L271.3,242.7L270.5,239.3L271.4,237.3L273.7,235.8L274.5,234.6L273.1,229.7L273.8,228.1L273.1,226.6L273.8,224.2L273.7,222.2L275.8,219.5L275.3,217.8L273.1,216.5L273.1,214.8L272.1,213.5L269.1,213.2L267.0,211.2L269.1,209.0L271.2,209.0L271.0,207.0L272.2,206.8L273.1,204.8L274.4,207.3L277.8,208.5L278.3,205.2L277.9,203.8L274.2,201.2L277.8,201.0L277.8,199.7L279.2,198.5L280.2,196.6L282.3,198.5L283.5,198.6L285.1,197.7L287.2,199.5L289.1,199.6L288.9,198.1L286.0,195.5L287.8,191.0L288.1,188.7L290.1,189.9L292.0,189.7L292.4,188.4L294.6,186.9L296.7,188.3L301.0,188.8L300.6,185.4L302.2,185.5L302.9,183.0L306.2,184.6L307.3,186.8L309.3,188.8L310.4,188.6L313.0,190.2L314.2,188.9L317.4,189.1L319.7,185.4L319.6,183.8L317.7,182.6L319.0,180.1L319.1,177.5L320.5,176.8L320.8,175.5L324.9,172.6L325.0,171.6L327.4,171.0L329.6,168.7L329.1,167.1L330.6,165.9L334.3,166.4L336.1,163.7L339.1,165.0L340.0,166.2L342.8,166.3L344.2,167.4L345.0,166.8L344.2,164.5L345.2,163.9L346.9,161.5L348.8,162.5L350.2,162.5L351.8,165.1L354.2,165.8L355.8,165.8L358.0,161.1L359.8,160.8L361.0,162.5L362.9,161.9L369.5,163.5L370.4,161.0L372.0,160.2L375.6,162.1L380.0,166.2L383.1,165.8L382.5,162.9L384.4,160.7L385.8,160.1L386.2,158.6L388.1,158.8L388.8,157.4L391.7,155.8L393.7,155.6L395.1,158.3L395.0,160.3L397.0,162.5L398.8,163.9L397.8,165.0L397.4,167.9L398.2,169.7L397.3,172.3L398.2,175.2L398.3,180.6L397.9,181.4L399.0,185.5L401.3,188.8L401.7,191.5L403.0,193.5L402.1,194.5L402.9,197.0L402.5,197.9L402.8,200.4L401.9,201.7L399.6,203.3L397.6,208.0L397.5,210.8L398.5,213.4L399.9,215.1L400.4,220.0L399.4,222.0L399.7,224.0L399.5,227.4L398.6,229.7L396.3,233.7L394.9,237.0L395.2,238.0L394.6,241.4L395.1,242.8L394.4,244.8L395.4,246.3L395.3,249.1L394.4,249.6L394.8,251.3L396.0,252.3L396.6,253.8L396.4,256.8L399.9,260.3L398.1,261.4L398.2,262.6L395.1,264.3L394.7,265.3L395.3,267.3L398.0,269.1L399.0,270.6L400.8,271.1L402.6,269.0L404.9,267.7L405.0,266.6L407.4,264.5L408.5,261.8L410.3,262.6L411.4,268.3L411.1,269.5L409.3,271.2L409.1,273.5L407.5,276.7L406.2,277.6L406.9,279.8L406.3,283.0L406.9,283.9L405.5,287.9L405.9,288.7L404.0,291.6L404.5,293.2L403.6,297.4L402.5,300.0L402.7,301.7L400.7,305.2ZM352.3,248.7L350.1,248.5L347.8,250.9L339.7,250.0L337.1,248.0L335.8,248.4L334.6,245.9L335.2,244.5L331.5,242.5L328.0,242.7L327.3,240.8L323.6,239.9L319.9,237.5L317.9,240.3L316.5,241.5L317.8,242.7L317.2,246.0L318.9,248.6L320.7,247.5L322.6,247.3L323.4,250.3L324.8,251.3L326.9,251.0L328.1,252.9L327.3,253.7L327.7,257.1L328.8,259.2L329.4,264.3L331.7,262.8L333.8,262.3L334.2,265.2L333.5,267.7L335.1,269.3L339.6,268.7L340.3,264.8L342.1,261.3L343.5,260.2L347.9,261.9L348.9,261.5L352.2,258.5L352.9,255.9L355.5,256.0L355.9,252.9L354.8,250.3ZM479.4,136.2L478.8,137.3L477.7,137.6L476.8,136.9L476.5,135.5L477.2,134.4L478.2,134.1L479.2,134.8ZM401.0,112.1L397.0,114.3L394.4,113.7L391.9,111.9L392.2,110.0L391.2,109.0L395.6,106.7L399.4,106.2L400.5,105.4L400.7,107.4L401.5,108.9Z", "lx": 362.8, "ly": 207.9}, {"id": "35", "s": "전북", "f": "전북특별자치도", "d": "M254.0,263.5L255.4,264.7L255.8,266.4L257.8,264.1L258.8,264.7L259.5,267.0L261.6,267.1L266.2,268.9L267.2,267.6L271.5,266.4L273.4,268.1L273.3,270.6L274.8,271.8L275.9,276.2L273.8,277.5L274.2,278.8L271.3,281.3L270.5,283.6L269.6,283.3L267.9,284.9L266.2,285.1L264.9,286.4L262.7,286.0L260.6,290.6L259.1,291.4L255.9,294.4L255.9,299.3L254.6,300.5L254.1,303.3L253.3,304.0L252.6,306.1L253.2,308.5L252.0,309.6L251.8,311.8L249.9,313.8L250.2,314.9L252.9,316.9L253.1,317.8L255.2,321.7L253.9,322.5L253.9,324.1L254.6,325.3L256.4,325.5L256.0,328.6L254.2,329.8L251.8,333.7L252.8,335.9L252.6,337.1L250.3,339.2L249.1,339.4L243.0,334.4L240.6,333.6L237.3,334.4L233.5,340.0L231.2,338.2L227.1,340.0L225.8,338.9L223.5,339.1L220.4,336.6L219.8,338.7L218.7,338.7L216.1,337.1L214.3,338.8L211.8,340.3L207.4,338.6L206.2,338.5L206.6,336.3L207.7,336.7L208.1,333.7L207.0,331.9L206.2,332.6L204.9,331.3L205.8,330.4L206.4,327.2L205.5,326.7L205.2,323.8L203.5,324.5L200.0,327.6L200.6,330.0L199.5,330.8L197.0,330.8L196.8,329.7L195.0,328.6L194.1,327.0L194.7,326.2L191.8,324.2L190.3,323.7L188.4,321.7L187.3,323.4L183.3,323.7L182.0,325.3L182.3,328.0L180.5,330.8L180.7,332.7L179.7,333.8L178.5,333.8L178.1,335.3L175.5,335.2L173.7,338.3L172.1,338.2L170.4,336.8L168.5,337.9L169.4,339.8L166.1,339.0L164.5,339.6L163.5,337.7L163.6,335.3L160.5,331.7L161.1,329.2L160.2,327.9L157.7,327.3L156.2,326.5L160.6,318.4L163.5,316.9L165.4,317.6L167.0,316.2L170.3,316.0L171.4,314.6L171.5,313.3L173.9,313.3L175.3,314.8L175.9,312.2L173.0,311.0L171.4,311.8L168.1,311.3L165.3,311.5L164.2,312.4L161.3,311.7L159.3,309.9L159.1,306.9L160.7,304.7L162.0,304.6L164.6,301.6L166.9,300.4L167.7,300.8L170.2,298.3L172.2,295.5L171.9,291.4L173.5,290.5L178.1,290.4L180.4,290.9L183.8,292.5L184.4,290.2L180.8,288.4L178.1,286.3L177.5,285.1L180.7,283.6L185.3,283.8L186.1,282.9L186.3,280.9L185.0,280.1L183.8,281.4L181.1,281.1L180.2,281.7L178.1,280.9L176.2,280.8L175.5,282.0L171.3,281.7L170.9,278.6L171.3,276.0L169.7,275.5L164.3,276.3L163.7,273.2L173.5,272.4L175.4,271.9L176.5,270.4L180.2,270.8L181.0,270.2L182.1,267.9L184.2,267.1L187.1,266.9L188.6,265.6L191.4,264.2L192.3,261.1L192.2,259.0L193.7,256.2L196.2,256.4L198.9,254.7L201.6,255.8L202.7,255.4L204.3,256.6L206.4,256.1L207.4,260.9L209.0,262.5L213.2,263.3L213.5,261.6L216.1,261.9L216.9,260.9L218.6,261.7L219.0,260.3L222.3,260.8L222.8,259.0L224.5,259.5L226.2,259.0L227.2,257.7L229.8,257.2L231.1,259.5L231.6,261.3L231.6,265.0L232.7,266.9L234.9,269.5L236.9,267.7L238.4,269.6L239.3,271.9L240.3,271.5L241.9,272.5L243.3,272.3L245.6,271.1L246.1,269.1L245.9,267.0L250.3,267.8L251.0,269.1L252.4,269.5L253.5,266.2L252.5,266.1L252.9,263.6ZM146.1,308.1L146.9,308.9L146.2,310.6L144.9,311.1L142.8,313.2L141.6,311.6L143.4,311.3L143.8,309.9L145.1,309.8Z", "lx": 224.9, "ly": 300.7}, {"id": "34", "s": "충남", "f": "충청남도", "d": "M195.0,179.8L202.1,176.7L205.0,177.5L207.3,176.3L208.4,176.4L211.6,173.0L213.0,173.8L214.1,173.1L217.8,175.0L218.8,175.1L220.2,177.3L222.2,178.5L224.3,179.0L225.9,180.9L227.4,181.8L227.2,184.0L229.6,184.8L229.4,187.2L231.2,187.4L233.3,188.9L234.9,190.8L234.4,191.9L235.8,193.1L235.8,194.6L234.5,195.6L233.8,194.4L229.6,195.0L230.0,197.1L228.7,197.0L227.4,198.2L227.4,199.8L225.5,201.2L222.5,200.8L218.9,197.8L215.6,196.9L213.3,199.6L214.0,201.1L215.4,201.1L215.7,202.5L214.9,203.8L215.2,206.7L215.0,209.7L217.1,210.7L218.0,212.2L218.1,213.8L216.4,216.7L217.1,218.1L216.2,219.1L219.0,224.4L218.7,226.1L220.7,228.1L223.3,229.5L225.3,228.8L225.2,232.8L224.3,234.2L224.9,235.4L223.4,237.6L223.4,240.7L222.6,242.0L225.2,243.8L225.3,246.7L227.9,248.2L228.6,250.0L230.0,251.4L231.0,249.1L231.9,248.3L231.6,243.9L232.6,243.1L233.9,243.8L233.7,245.2L234.8,247.0L235.5,249.0L238.3,250.9L240.3,248.8L240.2,248.0L242.3,246.5L244.3,246.2L245.4,245.4L246.9,246.4L249.3,247.0L250.8,248.6L250.4,250.8L251.1,254.1L250.2,256.9L252.4,259.8L252.4,260.9L254.0,263.5L252.9,263.6L252.5,266.1L253.5,266.2L252.4,269.5L251.0,269.1L250.3,267.8L245.9,267.0L246.1,269.1L245.6,271.1L243.3,272.3L241.9,272.5L240.3,271.5L239.3,271.9L238.4,269.6L236.9,267.7L234.9,269.5L232.7,266.9L231.6,265.0L231.6,261.3L231.1,259.5L229.8,257.2L227.2,257.7L226.2,259.0L224.5,259.5L222.8,259.0L222.3,260.8L219.0,260.3L218.6,261.7L216.9,260.9L216.1,261.9L213.5,261.6L213.2,263.3L209.0,262.5L207.4,260.9L206.4,256.1L204.3,256.6L202.7,255.4L201.6,255.8L198.9,254.7L196.2,256.4L193.7,256.2L192.2,259.0L192.3,261.1L191.4,264.2L188.6,265.6L187.1,266.9L184.2,267.1L182.1,267.9L181.0,270.2L175.0,269.2L175.5,267.1L173.6,264.7L172.7,264.7L172.8,261.0L170.6,259.4L168.2,256.5L166.8,257.3L165.0,255.5L163.0,255.1L163.9,251.8L165.4,250.6L164.4,248.1L164.4,246.4L165.8,243.9L164.2,240.6L163.4,240.3L162.2,237.8L166.1,235.5L162.7,232.3L160.4,232.0L161.0,229.0L161.7,227.6L160.6,225.0L159.8,220.0L160.7,218.7L158.9,216.4L157.7,211.7L158.0,210.6L160.0,209.7L159.9,208.6L158.5,207.7L159.4,204.9L158.8,203.8L157.3,203.6L157.5,205.9L155.8,210.3L154.7,210.0L153.5,208.5L151.0,207.6L150.7,203.4L149.1,203.5L149.6,206.4L150.3,207.6L147.4,210.6L145.2,211.9L144.3,210.7L144.6,208.5L145.5,207.3L144.6,203.9L142.8,202.9L142.7,200.6L143.5,199.8L143.4,197.7L142.0,198.5L140.0,201.0L138.7,201.0L137.5,202.8L135.5,202.5L132.1,203.5L132.0,201.5L133.4,201.6L133.3,199.9L135.4,198.4L138.3,199.7L139.4,198.1L137.9,197.6L136.5,195.0L134.8,194.5L133.4,195.2L133.8,197.2L132.5,198.4L131.4,197.6L132.3,196.2L129.7,193.0L132.0,192.8L133.0,191.4L134.3,187.7L133.3,186.4L134.7,185.6L135.7,186.7L137.2,185.4L136.7,183.5L138.4,180.2L141.6,179.1L141.1,181.4L139.4,182.2L141.1,183.9L142.0,182.3L143.3,181.9L144.5,180.0L145.2,177.3L144.5,173.9L146.5,172.9L146.9,174.8L146.0,175.9L146.0,178.1L147.4,179.7L147.4,181.1L145.3,186.0L147.2,186.4L144.2,188.5L145.6,189.4L148.8,188.5L147.5,186.5L147.8,184.6L149.2,185.4L150.9,185.2L151.6,183.8L150.9,182.6L153.5,181.0L154.7,179.5L152.3,175.9L148.5,174.3L148.9,172.8L147.8,170.9L151.9,169.1L156.0,168.8L158.0,169.7L160.2,173.4L160.9,172.0L158.2,167.7L161.8,163.8L163.5,164.3L164.3,165.9L173.3,170.5L178.5,170.3L184.7,172.6L184.7,173.5L186.4,177.8L187.2,177.8L187.6,180.6L188.4,181.6L188.8,184.1L190.1,182.5L192.8,181.5L195.3,181.2ZM156.5,231.7L158.7,234.8L153.6,233.5L152.7,232.2ZM150.7,209.0L152.7,209.7L153.8,212.1L153.1,215.2L153.6,218.4L156.1,224.1L156.7,228.4L155.4,229.8L154.4,228.9L152.4,228.5L151.5,229.3L148.8,226.4L147.9,223.5L148.5,221.2L147.5,214.5L146.6,213.4L146.6,211.8L149.0,209.4Z", "lx": 188.8, "ly": 217.5}, {"id": "33", "s": "충북", "f": "충청북도", "d": "M336.1,163.7L334.3,166.4L330.6,165.9L329.1,167.1L329.6,168.7L327.4,171.0L325.0,171.6L324.9,172.6L320.8,175.5L320.5,176.8L319.1,177.5L319.0,180.1L317.7,182.6L319.6,183.8L319.7,185.4L317.4,189.1L314.2,188.9L313.0,190.2L310.4,188.6L309.3,188.8L307.3,186.8L306.2,184.6L302.9,183.0L302.2,185.5L300.6,185.4L301.0,188.8L296.7,188.3L294.6,186.9L292.4,188.4L292.0,189.7L290.1,189.9L288.1,188.7L287.8,191.0L286.0,195.5L288.9,198.1L289.1,199.6L287.2,199.5L285.1,197.7L283.5,198.6L282.3,198.5L280.2,196.6L279.2,198.5L277.8,199.7L277.8,201.0L274.2,201.2L277.9,203.8L278.3,205.2L277.8,208.5L274.4,207.3L273.1,204.8L272.2,206.8L271.0,207.0L271.2,209.0L269.1,209.0L267.0,211.2L269.1,213.2L272.1,213.5L273.1,214.8L273.1,216.5L275.3,217.8L275.8,219.5L273.7,222.2L273.8,224.2L273.1,226.6L273.8,228.1L273.1,229.7L274.5,234.6L273.7,235.8L271.4,237.3L270.5,239.3L271.3,242.7L273.6,242.8L274.6,241.1L277.7,242.5L279.2,244.6L280.7,245.2L281.9,243.9L284.2,243.1L287.1,244.6L285.8,246.3L287.4,248.8L287.6,250.2L286.4,250.9L284.4,249.4L282.2,250.3L281.4,251.5L283.0,255.0L282.3,257.4L280.7,258.5L279.9,260.8L280.2,263.5L278.1,265.2L276.6,264.9L275.5,266.4L273.4,268.1L271.5,266.4L267.2,267.6L266.2,268.9L261.6,267.1L259.5,267.0L258.8,264.7L257.8,264.1L255.8,266.4L255.4,264.7L254.0,263.5L252.4,260.9L252.4,259.8L250.2,256.9L251.1,254.1L250.4,250.8L250.8,248.6L249.3,247.0L246.9,246.4L245.4,245.4L244.3,246.2L242.3,246.5L241.8,244.4L242.7,241.6L243.0,237.0L245.1,233.4L244.9,231.6L247.3,230.4L246.3,228.2L244.1,228.1L243.1,229.5L242.0,227.0L243.1,225.4L241.2,224.5L239.1,225.3L237.7,224.6L235.0,224.7L235.1,222.0L234.4,221.1L235.3,220.8L235.5,217.9L234.9,216.2L233.5,216.1L232.6,214.3L229.7,214.0L228.7,212.2L227.4,211.9L226.8,208.7L225.0,206.8L225.6,204.9L226.7,204.4L227.3,202.1L225.5,201.2L227.4,199.8L227.4,198.2L228.7,197.0L230.0,197.1L229.6,195.0L233.8,194.4L234.5,195.6L235.8,194.6L235.8,193.1L234.4,191.9L234.9,190.8L233.3,188.9L231.2,187.4L229.4,187.2L229.6,184.8L227.2,184.0L227.4,181.8L225.9,180.9L227.4,177.4L230.2,175.9L230.7,175.0L233.1,175.1L234.9,173.5L233.6,171.8L234.3,170.5L237.2,170.1L239.5,168.2L239.5,165.9L241.8,164.9L242.8,165.5L244.2,164.5L247.1,165.9L248.3,165.6L248.2,164.0L251.0,161.7L253.5,160.7L254.0,156.2L258.0,156.8L260.5,151.9L261.2,152.0L262.0,149.3L262.9,148.6L262.6,149.2L263.4,152.7L264.5,154.6L266.3,155.8L272.1,154.6L273.0,153.9L275.4,155.1L277.0,153.8L278.2,151.4L277.0,147.7L279.1,145.6L282.1,144.5L284.9,145.8L284.9,146.9L286.5,148.7L285.7,150.1L286.5,151.4L289.7,150.9L292.4,149.5L293.5,148.2L295.9,148.7L297.3,148.4L297.4,147.0L299.6,145.4L301.2,146.3L301.8,147.5L303.8,147.5L305.1,149.5L308.9,147.9L310.3,148.7L309.7,150.6L305.7,153.1L304.7,154.2L305.5,155.6L307.1,156.5L310.1,155.3L310.6,154.5L315.8,155.6L315.4,157.4L317.6,159.0L321.5,159.3L322.7,158.3L324.8,158.9L325.0,160.0L326.9,161.3L328.8,161.3L331.2,162.5L334.2,162.8Z", "lx": 256.1, "ly": 189.2}, {"id": "32", "s": "강원", "f": "강원특별자치도", "d": "M393.7,155.6L391.7,155.8L388.8,157.4L388.1,158.8L386.2,158.6L385.8,160.1L384.4,160.7L382.5,162.9L383.1,165.8L380.0,166.2L375.6,162.1L372.0,160.2L370.4,161.0L369.5,163.5L362.9,161.9L361.0,162.5L359.8,160.8L358.0,161.1L355.8,165.8L354.2,165.8L351.8,165.1L350.2,162.5L348.8,162.5L346.9,161.5L345.2,163.9L344.2,164.5L345.0,166.8L344.2,167.4L342.8,166.3L340.0,166.2L339.1,165.0L334.2,162.8L331.2,162.5L328.8,161.3L326.9,161.3L325.0,160.0L324.8,158.9L322.7,158.3L321.5,159.3L317.6,159.0L315.4,157.4L315.8,155.6L310.6,154.5L310.1,155.3L307.1,156.5L305.5,155.6L304.7,154.2L305.7,153.1L309.7,150.6L310.3,148.7L308.9,147.9L305.1,149.5L303.8,147.5L301.8,147.5L301.2,146.3L299.6,145.4L297.4,147.0L297.3,148.4L295.9,148.7L293.5,148.2L292.4,149.5L289.7,150.9L286.5,151.4L285.7,150.1L286.5,148.7L284.9,146.9L284.9,145.8L282.1,144.5L279.1,145.6L277.0,147.7L278.2,151.4L277.0,153.8L275.4,155.1L273.0,153.9L272.1,154.6L266.3,155.8L264.5,154.6L263.4,152.7L262.6,149.2L262.9,148.6L263.0,145.5L263.8,144.5L263.5,140.5L264.6,139.5L263.9,137.3L263.9,133.6L265.3,133.2L265.4,131.4L266.7,127.9L267.5,127.4L266.8,123.9L265.1,121.1L265.0,119.7L267.7,116.8L270.6,116.4L271.2,115.0L268.2,113.8L266.6,111.7L264.4,112.0L263.4,111.1L259.7,111.6L258.8,110.2L255.3,108.0L253.2,106.0L251.2,105.1L249.3,107.0L247.7,107.4L245.9,106.0L247.2,104.1L246.9,101.7L247.9,98.2L246.2,98.4L243.5,97.2L246.5,94.2L244.6,91.1L245.8,89.4L245.0,87.9L245.5,86.1L247.9,84.7L249.7,82.7L251.1,82.8L252.4,79.6L252.1,76.3L251.2,74.8L246.5,73.5L246.7,72.4L246.1,70.2L243.0,70.3L240.6,69.7L239.5,68.7L238.3,64.4L238.6,63.2L238.1,59.5L237.3,58.8L235.8,60.1L235.1,59.0L233.5,58.8L228.4,60.8L227.6,58.7L225.3,58.6L224.7,56.6L225.7,55.0L225.8,52.6L224.4,52.1L223.1,54.0L220.5,55.6L217.8,54.2L216.9,51.8L215.9,50.3L216.1,48.9L215.6,47.1L214.4,46.0L213.0,47.0L211.3,46.1L211.6,43.7L211.3,41.1L213.5,39.3L214.0,37.4L215.3,36.8L217.2,38.6L218.3,38.4L222.1,36.4L223.4,37.1L226.2,37.5L227.6,38.6L229.8,37.1L230.6,37.4L233.8,36.3L236.8,36.8L238.8,38.5L240.9,38.5L241.8,39.9L243.6,39.9L246.2,37.7L250.0,36.3L251.5,36.2L254.1,37.4L258.3,37.0L259.1,35.9L261.5,36.5L262.8,35.5L265.3,34.9L267.3,37.7L270.7,37.3L274.0,35.9L277.3,36.6L281.5,38.2L288.5,38.9L300.8,32.0L303.0,30.0L303.5,29.0L306.2,26.7L307.7,23.1L308.8,13.8L308.5,11.1L309.3,9.3L311.7,8.9L315.5,13.6L316.2,16.1L317.6,18.0L317.6,19.7L318.9,22.5L321.2,25.1L320.2,25.6L320.4,27.3L321.5,29.2L325.1,33.1L325.9,36.4L327.9,38.9L329.4,43.4L331.1,46.0L330.8,47.2L331.6,50.4L332.6,51.9L332.7,55.2L334.8,58.6L337.3,61.1L338.2,63.7L340.2,66.2L342.1,67.9L342.9,69.8L345.9,74.8L347.3,75.8L347.3,76.8L350.9,80.5L350.5,81.8L354.3,86.3L354.5,87.3L363.2,96.3L365.4,99.4L368.8,102.7L368.9,104.2L367.8,106.0L368.6,108.1L373.7,112.6L374.1,114.6L373.4,116.3L374.1,118.2L377.2,122.6L379.4,124.7L380.3,128.7L382.1,130.6L384.5,132.2L384.6,133.9L385.9,136.0L386.1,138.0L388.7,139.9L388.6,141.0L390.9,142.2L390.7,143.7L393.1,146.7L391.9,147.7L392.4,149.1L391.8,150.8L391.9,152.5Z", "lx": 308.6, "ly": 97.1}, {"id": "31", "s": "경기", "f": "경기도", "d": "M262.9,148.6L262.0,149.3L261.2,152.0L260.5,151.9L258.0,156.8L254.0,156.2L253.5,160.7L251.0,161.7L248.2,164.0L248.3,165.6L247.1,165.9L244.2,164.5L242.8,165.5L241.8,164.9L239.5,165.9L239.5,168.2L237.2,170.1L234.3,170.5L233.6,171.8L234.9,173.5L233.1,175.1L230.7,175.0L230.2,175.9L227.4,177.4L225.9,180.9L224.3,179.0L222.2,178.5L220.2,177.3L218.8,175.1L217.8,175.0L214.1,173.1L213.0,173.8L211.6,173.0L208.4,176.4L207.3,176.3L205.0,177.5L202.1,176.7L195.0,179.8L194.7,177.7L193.3,176.7L191.4,177.0L191.3,175.4L190.0,174.3L188.3,171.6L188.2,170.7L186.0,169.5L185.4,167.4L182.3,167.4L182.1,165.4L183.1,163.5L183.8,160.0L182.9,159.2L183.7,157.5L185.8,157.4L186.6,155.1L185.5,152.8L184.5,153.8L181.9,153.7L180.4,156.4L177.2,158.7L176.0,156.5L176.7,155.4L175.0,154.1L175.4,149.4L176.3,147.9L175.3,146.6L177.1,144.0L180.9,145.2L182.8,144.8L185.4,145.8L185.4,143.6L188.3,141.4L186.6,140.7L184.0,141.3L180.2,140.1L180.0,138.9L177.5,136.9L177.2,135.4L178.2,134.8L181.1,130.7L182.5,128.0L183.7,127.5L184.5,125.2L183.7,123.1L181.6,121.6L181.8,118.9L183.0,118.6L183.6,114.9L183.9,115.4L188.0,116.2L188.5,117.6L187.4,121.0L188.0,122.7L189.4,122.7L191.7,120.9L194.6,126.9L196.4,125.4L197.5,126.7L199.4,126.2L202.7,123.6L203.3,124.7L205.4,124.6L205.3,126.2L206.6,127.4L207.7,127.4L210.4,124.4L211.9,124.1L214.3,122.6L215.5,120.3L213.7,119.4L215.6,115.8L216.9,115.6L217.1,114.2L216.5,112.3L210.6,114.3L210.6,111.9L212.0,109.8L211.2,105.8L209.9,105.3L210.1,101.4L209.0,100.6L206.5,101.5L203.7,100.2L203.1,101.8L201.9,102.5L200.8,104.8L201.2,106.6L200.4,107.1L198.2,104.4L195.3,105.8L194.4,109.0L194.5,110.8L192.4,112.3L190.4,112.7L187.9,111.2L186.7,109.9L185.7,112.1L181.7,110.9L180.2,111.1L178.0,108.5L174.7,106.5L173.0,107.5L172.3,109.6L170.8,109.9L167.8,111.5L166.4,109.3L166.0,107.6L164.3,105.0L164.8,103.6L163.8,102.6L164.2,100.0L163.5,99.0L164.2,95.4L163.1,93.6L164.9,93.1L166.4,93.4L167.4,94.7L170.8,95.0L173.2,92.4L175.1,91.3L176.0,87.2L174.9,86.4L177.5,83.6L175.9,81.6L176.3,80.5L175.4,78.2L176.0,74.7L177.4,75.9L179.3,76.3L181.8,75.1L181.4,73.0L183.3,71.8L184.6,72.0L186.0,70.9L188.6,71.0L188.1,69.1L188.8,66.9L190.6,67.1L192.1,68.4L192.7,66.4L193.8,65.1L193.8,62.8L191.7,62.2L190.3,60.8L188.5,62.4L188.0,61.5L185.9,62.1L185.0,60.4L182.0,57.5L183.8,54.8L188.3,50.5L192.1,48.0L194.0,49.8L196.4,49.9L198.6,49.2L199.6,50.5L201.1,49.1L200.4,46.9L201.7,46.6L204.5,44.5L208.1,43.2L211.3,41.1L211.6,43.7L211.3,46.1L213.0,47.0L214.4,46.0L215.6,47.1L216.1,48.9L215.9,50.3L216.9,51.8L217.8,54.2L220.5,55.6L223.1,54.0L224.4,52.1L225.8,52.6L225.7,55.0L224.7,56.6L225.3,58.6L227.6,58.7L228.4,60.8L233.5,58.8L235.1,59.0L235.8,60.1L237.3,58.8L238.1,59.5L238.6,63.2L238.3,64.4L239.5,68.7L240.6,69.7L243.0,70.3L246.1,70.2L246.7,72.4L246.5,73.5L251.2,74.8L252.1,76.3L252.4,79.6L251.1,82.8L249.7,82.7L247.9,84.7L245.5,86.1L245.0,87.9L245.8,89.4L244.6,91.1L246.5,94.2L243.5,97.2L246.2,98.4L247.9,98.2L246.9,101.7L247.2,104.1L245.9,106.0L247.7,107.4L249.3,107.0L251.2,105.1L253.2,106.0L255.3,108.0L258.8,110.2L259.7,111.6L263.4,111.1L264.4,112.0L266.6,111.7L268.2,113.8L271.2,115.0L270.6,116.4L267.7,116.8L265.0,119.7L265.1,121.1L266.8,123.9L267.5,127.4L266.7,127.9L265.4,131.4L265.3,133.2L263.9,133.6L263.9,137.3L264.6,139.5L263.5,140.5L263.8,144.5L263.0,145.5ZM170.7,139.4L168.7,140.8L167.7,142.3L169.8,144.0L170.8,144.0L171.9,146.6L174.1,147.7L173.8,149.2L171.0,148.4L170.3,149.5L168.9,148.2L167.5,149.9L165.6,149.6L165.3,147.8L166.9,146.1L167.1,144.7L165.9,142.3L167.5,142.1L168.4,140.7Z", "lx": 237.0, "ly": 134.5}, {"id": "29", "s": "세종", "f": "세종특별자치시", "d": "M225.5,201.2L227.3,202.1L226.7,204.4L225.6,204.9L225.0,206.8L226.8,208.7L227.4,211.9L228.7,212.2L229.7,214.0L232.6,214.3L233.5,216.1L234.9,216.2L235.5,217.9L235.3,220.8L234.4,221.1L233.3,220.3L231.5,221.8L231.6,223.2L231.0,225.5L228.9,228.1L226.2,228.1L225.3,228.8L223.3,229.5L220.7,228.1L218.7,226.1L219.0,224.4L216.2,219.1L217.1,218.1L216.4,216.7L218.1,213.8L218.0,212.2L217.1,210.7L215.0,209.7L215.2,206.7L214.9,203.8L215.7,202.5L215.4,201.1L214.0,201.1L213.3,199.6L215.6,196.9L218.9,197.8L222.5,200.8Z", "lx": 224.7, "ly": 219.7}, {"id": "26", "s": "울산", "f": "울산광역시", "d": "M400.7,305.2L399.9,307.2L401.7,309.9L401.9,311.7L400.9,313.1L401.3,314.4L400.3,318.1L399.8,321.7L395.3,322.8L392.6,325.5L393.7,326.1L393.6,329.2L392.2,332.7L393.3,334.7L390.3,335.7L388.9,337.4L386.9,336.2L387.2,334.0L385.7,331.7L381.9,332.4L380.7,331.5L382.0,329.4L380.1,326.4L378.6,327.1L377.2,326.8L375.6,325.4L373.1,322.3L372.9,320.8L366.1,317.8L363.8,317.4L361.9,314.2L363.9,313.4L365.9,311.9L366.3,310.2L365.9,308.8L364.5,308.3L368.1,305.3L370.2,306.3L369.7,304.4L369.9,302.2L371.4,300.1L375.2,299.1L376.0,297.8L377.2,298.8L381.0,298.2L383.2,299.9L384.8,300.2L385.5,301.2L384.8,303.7L385.3,304.9L388.7,305.5L392.9,302.3Z", "lx": 385.9, "ly": 316.9}, {"id": "25", "s": "대전", "f": "대전광역시", "d": "M242.3,246.5L240.2,248.0L240.3,248.8L238.3,250.9L235.5,249.0L234.8,247.0L233.7,245.2L233.9,243.8L232.6,243.1L231.6,243.9L231.9,248.3L231.0,249.1L230.0,251.4L228.6,250.0L227.9,248.2L225.3,246.7L225.2,243.8L222.6,242.0L223.4,240.7L223.4,237.6L224.9,235.4L224.3,234.2L225.2,232.8L225.3,228.8L226.2,228.1L228.9,228.1L231.0,225.5L231.6,223.2L231.5,221.8L233.3,220.3L235.1,222.0L235.0,224.7L237.7,224.6L239.1,225.3L241.2,224.5L243.1,225.4L242.0,227.0L243.1,229.5L244.1,228.1L246.3,228.2L247.3,230.4L244.9,231.6L245.1,233.4L243.0,237.0L242.7,241.6L241.8,244.4Z", "lx": 235.5, "ly": 234.3}, {"id": "24", "s": "광주·전남", "f": "광주광역시 · 전라남도", "d": "M266.0,428.5L266.9,425.1L267.6,424.2L268.0,425.7L267.8,428.7ZM134.5,363.6L135.0,359.9L136.9,359.0L140.3,360.4L141.4,359.3L142.3,356.1L143.5,355.7L147.8,356.9L149.4,355.2L149.4,358.8L148.7,361.2L151.3,363.2L153.6,362.6L154.4,363.9L154.0,366.8L157.2,364.7L158.0,363.0L157.1,361.9L158.6,360.9L157.6,359.7L155.5,359.6L154.1,356.8L150.8,353.6L149.1,351.1L146.4,352.5L145.6,347.6L146.7,344.8L147.7,344.9L147.7,341.5L150.5,341.4L152.1,339.7L152.1,337.4L153.7,333.4L154.3,329.4L155.6,327.5L157.7,327.3L160.2,327.9L161.1,329.2L160.5,331.8L163.6,335.3L163.5,337.7L164.5,339.5L166.1,339.0L169.1,339.7L168.5,337.9L170.4,336.8L172.0,338.2L173.6,338.3L175.5,335.2L178.1,335.3L178.5,333.8L179.7,333.8L180.6,332.7L180.5,330.8L182.3,328.0L182.0,325.3L183.3,323.7L187.3,323.4L188.4,321.7L190.3,323.7L191.8,324.2L194.7,326.2L194.2,327.1L195.0,328.6L196.8,329.7L197.1,330.8L199.4,330.8L200.5,330.0L200.0,327.6L203.5,324.5L205.2,323.8L205.5,326.6L206.4,327.2L205.8,330.4L205.0,331.4L206.2,332.6L207.0,331.9L208.1,333.7L207.7,336.7L206.6,336.4L206.3,338.4L211.7,340.3L214.3,338.8L216.1,337.1L218.7,338.7L219.7,338.7L220.4,336.6L223.5,339.1L225.8,338.9L227.2,340.0L231.2,338.2L233.5,339.9L237.3,334.4L240.6,333.6L243.0,334.4L249.1,339.4L250.6,343.5L251.8,344.1L252.5,346.6L252.7,351.5L258.7,357.3L258.7,360.0L260.6,362.1L262.1,362.5L262.4,364.1L264.6,365.3L264.9,367.4L266.1,368.6L265.4,371.5L264.3,372.5L263.9,373.7L261.1,375.3L262.1,375.6L262.2,377.0L262.6,377.1L262.4,375.2L263.9,374.3L264.6,376.9L264.5,377.2L265.9,378.8L265.9,381.7L264.0,381.0L263.7,379.7L259.4,379.1L260.8,376.0L260.7,375.7L259.1,377.2L258.3,378.8L254.2,381.7L252.4,378.7L250.5,378.5L252.1,381.1L250.2,382.9L251.8,385.4L254.4,387.2L256.0,385.9L256.7,386.5L258.9,384.4L261.8,384.8L264.1,383.8L265.1,384.3L264.7,389.1L263.6,391.8L262.8,392.7L263.5,394.0L263.1,396.9L266.0,398.6L266.4,400.1L265.3,402.2L266.7,404.2L267.2,407.3L266.5,409.2L267.6,411.3L266.0,411.8L263.1,411.1L259.9,408.0L261.0,406.6L261.0,404.7L262.9,403.3L263.8,401.4L263.7,399.1L262.9,396.8L259.4,398.3L257.6,396.2L255.7,394.9L254.2,398.8L252.9,400.2L252.9,401.6L254.2,405.7L252.6,406.4L250.1,405.1L248.5,406.0L247.0,404.1L247.0,401.4L248.3,397.5L249.3,397.0L250.1,394.6L249.3,394.1L247.5,389.7L244.8,389.3L245.9,387.1L244.7,385.3L243.9,382.5L243.0,382.9L240.6,385.8L235.1,387.7L236.4,389.2L234.4,390.7L233.7,392.4L234.9,393.6L234.6,394.6L232.7,396.2L234.1,399.2L239.0,400.8L238.9,403.1L241.1,403.1L240.8,404.8L241.8,405.1L243.4,411.1L241.8,412.5L239.4,412.0L238.4,412.6L235.7,411.3L234.4,412.1L235.4,414.2L237.5,415.1L236.7,417.2L234.9,419.9L233.1,420.1L232.9,421.7L229.2,423.0L229.8,425.8L228.5,426.2L225.7,422.6L224.1,422.1L225.2,420.5L223.2,418.4L219.4,418.3L218.1,417.1L216.1,418.1L213.4,418.0L212.4,417.4L211.5,415.6L211.6,414.4L214.1,411.9L216.3,410.7L216.4,407.6L218.6,405.5L219.3,407.3L220.8,406.0L221.3,402.3L222.7,399.3L225.0,398.4L225.6,400.5L225.1,403.0L227.9,403.6L228.1,402.1L229.4,399.5L228.6,395.2L227.0,395.4L226.1,397.2L224.4,396.3L223.6,397.1L221.7,393.7L219.4,396.6L218.5,399.7L217.0,401.1L213.8,400.9L212.7,400.2L211.1,402.6L208.0,404.0L206.8,406.1L202.2,408.7L203.2,409.8L201.9,410.9L201.0,413.3L201.4,416.3L200.2,416.0L199.2,417.2L200.3,418.7L199.4,420.2L200.5,421.6L198.7,423.3L197.3,425.5L196.4,425.0L192.6,424.7L193.3,427.5L190.3,425.6L187.8,425.4L185.4,423.7L185.6,421.5L185.2,419.0L185.5,417.1L185.7,413.3L184.0,410.4L183.5,414.0L183.7,414.8L182.9,417.7L182.8,420.9L181.5,421.5L182.0,423.1L180.4,425.8L178.0,426.3L176.6,427.7L174.3,428.2L171.6,430.1L171.7,434.5L170.4,435.7L170.3,437.9L168.9,438.3L166.7,438.2L165.6,440.0L163.4,440.5L162.9,438.4L164.1,436.8L163.6,434.3L160.4,434.4L160.4,432.2L161.5,431.3L161.2,430.0L163.2,428.7L162.6,427.6L161.2,426.9L160.1,427.7L158.6,425.4L159.3,424.1L158.4,422.6L159.6,419.6L158.7,417.1L156.5,415.9L156.2,414.9L154.0,415.9L152.2,414.1L150.8,414.2L148.6,413.0L146.9,413.7L146.2,411.3L144.1,410.7L144.6,407.4L143.4,407.0L142.8,404.4L142.1,403.9L142.4,400.9L143.7,399.1L143.7,397.4L144.7,394.5L145.8,394.1L148.6,396.5L149.9,400.0L149.1,400.8L149.2,402.9L151.3,406.3L152.0,408.5L156.6,411.0L156.2,408.9L151.8,405.9L150.5,402.7L149.3,401.7L151.3,400.4L152.8,397.4L151.2,396.5L152.3,395.0L152.2,393.6L157.8,391.9L157.2,390.4L154.0,392.0L151.3,392.2L150.8,391.2L151.5,389.0L152.9,386.6L154.4,385.1L153.4,383.4L153.9,382.3L153.0,381.3L154.2,379.2L153.2,378.3L152.8,375.6L153.3,374.1L152.2,373.4L151.2,377.5L149.3,378.8L148.2,378.3L147.5,375.9L145.4,373.8L146.3,371.7L148.5,373.2L150.4,371.7L149.4,370.1L152.9,367.8L152.4,365.8L150.0,366.4L149.3,363.3L148.0,361.6L145.9,365.5L145.0,364.4L142.8,365.0L143.7,366.5L142.2,369.0L139.9,368.0L140.5,365.9L139.5,364.6L136.5,364.5ZM156.7,397.2L155.7,396.4L153.8,396.4L153.0,398.2L158.1,399.7L158.0,401.6L159.6,404.2L160.3,402.3L161.5,403.8L165.4,404.7L165.2,402.1L164.3,399.6L161.9,396.8L159.7,396.5L158.7,397.4ZM260.2,416.4L262.4,415.0L263.6,415.1L264.1,416.8L265.6,418.4L266.9,421.0L264.8,421.6L264.5,420.7L261.1,418.7ZM258.4,381.8L260.5,380.4L262.8,381.2L262.8,383.0L260.5,383.5ZM254.2,412.8L255.7,411.8L257.4,413.4L255.8,415.0ZM239.2,424.8L239.9,423.1L243.0,424.1L243.4,423.5L245.9,425.5L245.7,427.4L242.3,429.1L242.1,427.0L240.1,426.3ZM237.5,418.4L239.5,415.7L241.2,416.7L239.9,419.2L242.2,419.5L243.0,420.8L241.4,422.0L239.0,422.4L238.4,420.6L239.4,419.9L238.6,418.6ZM220.8,448.6L221.3,446.7L223.2,445.2L223.7,447.6L223.2,449.2ZM210.4,423.7L212.5,421.4L213.6,422.9L215.1,422.4L217.6,420.9L218.6,421.5L220.5,421.0L221.4,422.8L219.7,427.1L217.7,427.3L216.0,426.8L214.2,427.4L212.5,427.2ZM202.9,434.5L203.3,432.7L205.2,432.7L206.8,434.2L209.8,434.5L210.3,436.8L209.1,436.7L206.4,437.4ZM205.0,425.4L206.3,424.6L207.8,425.2L208.5,427.4L207.8,429.9L205.4,427.9ZM198.9,439.0L199.0,437.4L201.3,436.3L203.6,437.1L202.7,438.9L200.1,440.2ZM182.6,431.7L183.3,429.7L185.3,427.0L186.4,427.1L189.1,426.1L190.0,427.4L191.6,431.3L189.2,432.0L185.6,432.3L184.1,434.9L183.4,434.3L184.1,432.2ZM191.4,433.0L192.1,430.8L193.1,429.9L194.7,430.1L196.8,431.2L197.9,429.1L198.4,430.1L197.1,433.3L195.8,434.7ZM190.0,452.9L192.1,449.3L193.7,448.7L196.4,452.9L195.6,454.9L193.0,455.2ZM184.6,437.6L185.2,435.6L186.5,436.9L187.7,435.5L189.4,435.0L190.1,435.8L191.8,435.3L192.7,436.5L194.1,437.1L193.0,439.3L191.7,438.8L189.9,440.5L188.8,438.0L187.0,437.7L186.1,438.5ZM173.2,432.1L173.9,431.0L176.9,430.1L178.3,430.5L180.8,432.7L180.5,434.1L182.1,438.1L183.9,439.0L183.0,441.1L180.7,441.6L179.6,440.6L177.7,441.1L176.3,438.9L174.0,437.0ZM172.3,455.8L173.8,453.6L172.8,452.4L174.1,450.3L176.7,451.8L175.6,454.0L176.6,456.4L175.2,459.2L172.8,457.5ZM162.3,456.6L163.2,453.3L165.2,452.1L167.1,453.3L168.5,453.2L166.8,452.4L165.8,451.4L167.2,448.5L167.5,446.9L169.7,447.6L171.3,448.7L172.1,450.0L170.9,450.7L171.4,452.3L168.9,453.1L168.2,455.9L165.8,457.7L164.0,458.2ZM128.7,428.5L129.8,426.2L133.3,422.7L135.5,421.8L135.9,420.1L137.5,419.5L139.8,416.8L142.2,416.6L142.6,415.5L141.0,413.4L141.8,411.4L146.1,413.2L146.4,415.1L148.8,415.7L152.4,419.8L151.6,423.7L150.5,424.7L151.1,426.0L148.8,428.7L147.0,429.8L145.2,429.5L144.5,430.9L143.0,430.7L142.8,432.4L141.2,432.5L137.8,434.5L135.5,435.0L132.4,434.3L132.4,432.9L130.8,432.2L130.3,430.8ZM139.9,385.3L141.1,384.4L142.9,384.4L144.3,383.5L145.9,381.0L144.2,379.3L145.5,378.1L146.7,379.4L148.7,379.4L149.3,380.9L147.9,381.3L147.8,384.1L150.4,383.9L151.6,385.6L150.4,388.8L148.3,388.4L149.0,386.5L148.5,385.5L143.9,384.7L142.2,386.3ZM136.7,375.7L137.8,372.5L138.9,371.7L140.2,372.3L138.7,376.7L137.3,378.8ZM132.3,365.2L133.4,364.5L135.2,364.7L137.8,366.5L137.4,367.8L133.5,366.9ZM120.6,382.6L122.6,379.0L124.0,379.3L124.8,378.4L126.2,378.3L126.6,376.7L128.9,378.0L129.9,380.2L129.3,382.8L128.2,384.3L129.8,385.1L130.8,382.0L132.7,382.8L133.7,385.8L130.8,387.7L131.3,390.0L129.7,390.6L129.0,389.2L126.2,385.4L127.5,384.7L127.5,384.3L125.6,385.0L121.3,383.8ZM129.7,391.0L132.3,390.3L134.2,388.0L135.3,390.0L135.7,394.1L134.6,394.3L137.2,397.1L137.4,398.4L135.7,400.2L137.3,399.7L137.4,402.0L136.2,403.0L134.5,402.3L134.3,401.1L133.3,401.7L131.2,402.0L130.3,400.7L127.5,399.5L127.0,398.6L127.4,395.6L127.9,395.0L127.0,393.1L128.1,392.4L129.4,393.2L131.4,392.7L131.3,392.4L129.6,392.5ZM130.3,405.7L131.0,403.9L133.4,402.9L136.4,404.1L136.9,407.1L134.6,408.7L131.9,408.3ZM129.4,370.2L130.8,368.4L132.3,367.6L134.0,367.7L135.4,368.8L136.7,371.7L135.6,375.7L134.3,376.5L131.5,375.2L132.4,373.5L132.3,370.4L130.9,370.8ZM124.9,361.8L125.4,360.1L128.4,359.1L131.1,356.0L134.6,355.9L133.3,356.6L131.9,358.7L131.3,360.7L131.1,364.2L128.9,365.1L127.4,364.3L125.4,364.2ZM122.3,407.2L123.7,406.7L123.8,405.6L125.5,404.4L125.7,406.2L124.6,408.9L125.3,409.3L125.5,407.4L127.1,406.8L128.3,408.9L129.9,409.7L130.5,411.4L129.3,412.9L129.8,414.8L128.5,414.9L128.0,416.2L125.4,417.4L125.2,413.7L123.0,413.9ZM126.6,409.4L125.7,409.7L126.8,411.9L125.8,413.8L126.7,414.2L128.0,412.4ZM123.2,440.0L124.8,438.4L126.0,439.8L128.0,439.5L129.2,442.6L127.5,442.1L125.9,442.9L125.4,442.0L123.8,442.0ZM126.7,404.8L126.7,401.8L128.3,401.9L128.5,403.4L127.9,406.0ZM124.7,422.2L126.3,420.6L127.3,422.2L124.8,424.6ZM112.5,393.8L114.1,392.7L116.4,392.7L118.8,391.2L119.4,390.0L121.3,389.8L121.4,394.3L119.7,395.1L117.0,395.1L117.5,396.9L116.9,398.2L115.0,398.9L113.0,397.7ZM114.7,399.3L116.8,398.9L118.3,396.6L119.6,398.2L122.7,399.3L122.2,401.9L120.6,402.5L120.0,403.9L118.8,404.7L114.7,402.6ZM107.0,408.8L109.9,407.3L110.3,409.9L108.7,410.6L107.5,410.3ZM71.7,406.0L72.8,402.6L74.0,400.5L76.4,400.3L78.3,401.0L76.9,402.3L76.6,404.0L75.2,404.5L75.4,405.9L74.2,406.5L74.1,408.1L72.4,407.5ZM48.2,463.4L48.3,460.6L49.6,460.8L50.4,462.6L52.4,465.1L51.5,465.7L50.0,465.2L49.7,464.0Z", "lx": 189.8, "ly": 371.9}, {"id": "23", "s": "인천", "f": "인천광역시", "d": "M185.7,112.1L183.6,114.9L183.0,118.6L181.8,118.9L181.6,121.6L183.7,123.1L184.5,125.2L183.7,127.5L182.5,128.0L180.5,131.5L175.0,136.0L171.5,136.0L171.0,132.9L169.9,131.8L169.9,127.4L169.5,123.9L170.4,120.6L170.3,117.5L170.6,114.9L169.5,114.3L167.8,111.5L170.8,109.9L172.3,109.6L173.0,107.5L174.7,106.5L178.0,108.5L180.2,111.1L181.7,110.9ZM167.3,118.8L168.9,121.3L167.4,122.3L165.4,122.5L162.6,123.7L161.7,125.5L157.3,128.2L155.5,128.1L155.1,127.0L153.5,125.7L151.6,125.5L150.3,123.6L151.7,123.1L156.5,119.9L159.1,120.3L160.6,119.9L161.8,117.1L164.1,117.5ZM164.1,96.5L163.5,99.0L164.2,100.0L163.8,102.6L164.8,103.6L164.3,105.0L164.4,106.4L165.8,109.8L163.9,110.6L163.3,112.3L162.0,111.3L160.4,111.9L159.8,110.5L156.8,111.0L154.2,110.9L152.1,109.3L151.6,107.0L154.3,105.2L152.8,101.3L150.0,99.7L149.3,98.2L149.1,95.4L150.2,94.4L149.7,91.1L151.6,89.7L153.4,87.7L156.8,87.2L159.1,89.8L162.6,91.9L163.0,93.9ZM159.6,141.5L161.1,142.0L162.1,144.5L160.5,145.3L158.6,147.7L156.4,146.8L156.9,143.0ZM158.8,115.8L159.9,116.5L159.3,119.2L156.4,117.7ZM154.8,129.1L157.2,131.7L156.7,133.2L154.9,133.7L153.8,130.2ZM148.1,95.3L147.5,98.7L149.5,100.4L151.6,100.8L152.0,103.5L149.3,105.9L147.8,106.1L148.0,104.1L147.2,102.1L144.6,100.7L143.4,99.4L144.6,98.5L144.9,95.9ZM143.0,88.7L145.2,89.8L148.0,89.8L148.6,90.4L147.1,92.8L145.2,93.8L143.5,93.3L141.6,93.7L139.9,95.0L138.3,93.4L139.5,91.2L139.6,89.7L140.7,88.6ZM130.2,143.0L131.1,144.5L133.2,146.4L134.5,146.7L133.0,148.9L131.0,149.4L130.6,148.1L128.9,147.3L128.8,145.6ZM98.5,102.3L98.1,103.7L95.9,104.9L95.9,102.2ZM11.3,73.4L16.8,71.9L18.7,72.4L18.8,74.9L17.0,75.9L16.0,78.7L11.2,77.9L9.2,74.2L9.4,72.6ZM16.9,85.6L18.1,85.6L18.0,88.6L17.3,89.6L15.0,89.7L14.7,88.1Z", "lx": 176.1, "ly": 125.6}, {"id": "22", "s": "대구", "f": "대구광역시", "d": "M311.7,300.0L312.4,299.6L317.1,301.0L318.3,300.0L318.3,297.8L315.1,295.7L314.6,294.0L316.3,290.6L317.3,289.4L321.2,289.4L321.9,287.7L320.5,286.2L317.5,285.2L314.9,285.3L314.5,283.8L316.0,281.4L317.2,278.2L319.0,276.8L321.8,276.7L321.2,279.7L321.8,280.8L323.2,280.7L325.7,278.5L326.6,276.4L326.0,272.7L328.3,273.2L331.0,272.4L333.3,269.7L335.1,269.3L333.6,267.7L334.2,265.2L333.8,262.3L331.7,262.7L329.4,264.3L328.9,259.1L327.7,257.1L327.4,253.7L328.1,252.9L327.0,251.0L324.9,251.2L323.4,250.2L322.6,247.2L320.7,247.5L319.0,248.5L317.3,246.0L317.9,242.7L316.6,241.5L318.0,240.4L319.9,237.6L323.6,240.0L327.2,240.9L328.0,242.8L331.5,242.6L335.2,244.5L334.5,245.9L335.8,248.4L337.1,248.1L339.7,250.1L347.8,250.9L350.1,248.6L352.3,248.8L354.7,250.4L355.8,253.0L355.5,256.0L352.9,255.8L352.1,258.4L348.9,261.4L347.9,261.8L343.5,260.1L342.0,261.3L340.2,264.7L339.6,268.9L342.0,269.8L342.5,271.8L343.7,273.2L343.1,274.6L343.6,275.9L343.1,277.4L344.5,278.8L345.1,281.9L344.1,284.6L340.7,287.6L341.3,289.7L338.6,291.3L339.6,294.5L339.3,297.1L338.6,298.1L337.1,298.3L334.9,299.7L333.7,300.0L332.7,297.8L333.1,296.6L330.2,296.4L327.3,298.4L325.9,302.1L324.5,302.9L324.2,306.4L322.6,306.8L319.5,306.5L318.2,308.0L314.2,309.6L313.3,309.2L314.5,309.0L315.9,306.1L314.2,304.8L312.1,302.2Z", "lx": 333.0, "ly": 283.6}, {"id": "21", "s": "부산", "f": "부산광역시", "d": "M388.9,337.4L385.7,338.4L385.3,342.2L383.9,343.9L384.7,345.6L383.1,348.9L382.4,351.7L380.3,352.5L380.0,354.2L375.3,354.9L374.0,356.9L374.6,359.3L374.1,360.3L371.9,360.4L369.7,359.5L369.5,358.0L368.3,358.0L367.5,359.5L369.8,360.7L370.7,363.2L372.0,364.3L371.0,365.3L367.1,361.8L366.0,364.1L364.3,365.5L362.8,365.5L361.6,367.0L360.3,362.5L357.9,361.7L357.1,362.4L350.9,362.3L352.1,365.1L352.1,367.0L351.0,369.0L348.5,368.3L349.0,366.3L347.8,364.9L349.7,364.2L350.5,363.0L349.9,360.4L351.5,359.6L350.7,357.4L348.2,356.1L347.6,354.5L351.6,354.5L353.4,353.6L354.7,352.1L353.8,350.1L354.9,348.9L358.0,348.7L364.0,346.9L365.3,343.0L368.3,342.3L369.1,340.8L370.2,341.3L371.4,340.0L373.3,339.4L374.5,335.8L376.2,333.9L378.4,335.2L379.9,334.2L380.7,331.5L381.9,332.4L385.7,331.7L387.2,334.0L386.9,336.2Z", "lx": 370.1, "ly": 350.0}, {"id": "11", "s": "서울", "f": "서울특별시", "d": "M183.6,114.9L185.7,112.1L186.7,109.9L187.9,111.2L190.4,112.7L192.4,112.3L194.5,110.8L194.4,109.0L195.3,105.8L198.2,104.4L200.4,107.1L201.2,106.6L200.8,104.8L201.9,102.5L203.1,101.8L203.7,100.2L206.5,101.5L209.0,100.6L210.1,101.4L209.9,105.3L211.2,105.8L212.0,109.8L210.6,111.9L210.6,114.3L216.5,112.3L217.1,114.2L216.9,115.6L215.6,115.8L213.7,119.4L215.5,120.3L214.3,122.6L211.9,124.1L210.4,124.4L207.7,127.4L206.6,127.4L205.3,126.2L205.4,124.6L203.3,124.7L202.7,123.6L199.4,126.2L197.5,126.7L196.4,125.4L194.6,126.9L191.7,120.9L189.4,122.7L188.0,122.7L187.4,121.0L188.5,117.6L188.0,116.2L183.9,115.4Z", "lx": 203.6, "ly": 114.9}];
+
+const STAGES = [
+  {show:16, fall:16},  // 낙하 시간(초): 화면 위→바닥
+  {show:12, fall:14.5},
+  {show:8,  fall:13},
+  {show:4,  fall:12},
+  {show:0,  fall:11},
+];
+const LIVES = 3;
+const SVGNS = 'http://www.w3.org/2000/svg';
+const SMALL = new Set(['11','21','22','23','25','26','29']);
+const LABEL_NUDGE = {'23':[-6,4],'29':[-12,-6],'25':[8,6],'11':[0,-2],'31':[8,10],'34':[-20,14]};
+
+const $ = id => document.getElementById(id);
+const svg = $('map'), stageEl = $('stage'), faller = $('faller');
+const paths = {}, labels = {};
+
+/* ---------- build map ---------- */
+(function build(){
+  const sea = document.createElementNS(SVGNS,'text');
+  sea.setAttribute('class','sea-name'); sea.setAttribute('x',418); sea.setAttribute('y',250); sea.textContent='동 해';
+  svg.appendChild(sea);
+  const box = document.createElementNS(SVGNS,'rect');
+  Object.entries({x:372,y:86,width:124,height:72,rx:8,fill:'rgba(255,255,255,.25)',stroke:'#8aa3b3','stroke-dasharray':'4 3'}).forEach(([k,v])=>box.setAttribute(k,v));
+  svg.appendChild(box);
+  const sea2 = sea.cloneNode(); sea2.setAttribute('x',30); sea2.setAttribute('y',300); sea2.textContent='서 해'; svg.appendChild(sea2);
+  const g = document.createElementNS(SVGNS,'g');
+  REGIONS.forEach(r=>{
+    const p = document.createElementNS(SVGNS,'path');
+    p.setAttribute('d', r.d); p.setAttribute('class','region'); p.dataset.id = r.id;
+    p.addEventListener('click', ()=>onPick(r.id, p));
+    g.appendChild(p); paths[r.id]=p;
+  });
+  svg.appendChild(g);
+  const deco = [[397,128,'울릉도'],[478,150,'독도']];
+  deco.forEach(([x,y,t])=>{const tx=document.createElementNS(SVGNS,'text');tx.setAttribute('class','deco');
+    tx.setAttribute('x',x);tx.setAttribute('y',y);tx.textContent=t;svg.appendChild(tx);});
+  const lg = document.createElementNS(SVGNS,'g');
+  REGIONS.forEach(r=>{
+    const t = document.createElementNS(SVGNS,'text');
+    const [dx,dy] = LABEL_NUDGE[r.id]||[0,0];
+    t.setAttribute('x', r.lx+dx); t.setAttribute('y', r.ly+dy);
+    t.setAttribute('class','lbl'); t.dataset.small = SMALL.has(r.id)?1:0;
+    t.textContent = r.s; lg.appendChild(t); labels[r.id]=t;
+  });
+  svg.appendChild(lg);
+  sizeLabels();
+})();
+function sizeLabels(){
+  const narrow = stageEl.clientWidth < 560;
+  REGIONS.forEach(r=>{ const t=labels[r.id];
+    t.setAttribute('font-size', t.dataset.small==='1' ? (narrow?14:12) : (narrow?19:16)); });
+}
+
+/* ---------- state ---------- */
+let S = null, raf = 0, lastT = 0;
+const byId = Object.fromEntries(REGIONS.map(r=>[r.id,r]));
+const shuffle = a => { for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]];} return a; };
+let best = 0; try{ best = +localStorage.getItem('krRegionsBest')||0; }catch(e){}
+
+function newGame(){
+  S = {stage:0, score:0, lives:LIVES, queue:[], solved:new Set(), current:null, y:0, x:.5,
+       paused:false, busy:false, missed:{}, stageCorrect:0, running:false};
+  startStage();
+}
+function startStage(){
+  const st = STAGES[S.stage];
+  S.queue = shuffle(REGIONS.map(r=>r.id));
+  S.solved = new Set(); S.stageCorrect = 0;
+  // 표시할 지명 고르기
+  const shown = new Set(shuffle(REGIONS.map(r=>r.id)).slice(0, st.show));
+  REGIONS.forEach(r=>{
+    paths[r.id].classList.remove('solved','flash-ok','flash-bad','reveal');
+    labels[r.id].classList.toggle('hidden', !shown.has(r.id));
+    labels[r.id].classList.remove('learned','revealed');
+  });
+  updateHUD();
+  document.body.classList.add('playing');
+  S.running = true;
+  setTimeout(spawn, 700);
+  loop();
+}
+function spawn(){
+  if(!S || !S.running) return;
+  if(S.queue.length===0){ return stageClear(); }
+  S.current = S.queue.shift();
+  S.y = 0; S.x = 0.2 + Math.random()*0.6;
+  $('fallerName').textContent = byId[S.current].f;
+  faller.classList.remove('danger','shake');
+  faller.style.display='block';
+  S.busy = false;
+  place();
+}
+function place(){
+  const h = stageEl.clientHeight, w = stageEl.clientWidth;
+  const fh = faller.offsetHeight || 50;
+  const pw = faller.firstElementChild.offsetWidth || 150;
+  const minX = pw/2+8, maxX = w-pw/2-8;
+  const x = Math.min(maxX, Math.max(minX, S.x*w));
+  const y = -fh + S.y*(h - 10);   // 바닥선 위에 닿을 때까지
+  faller.style.transform = `translate(${x}px, ${y}px)`;
+  faller.classList.toggle('danger', S.y>0.75);
+}
+function loop(){
+  cancelAnimationFrame(raf); lastT = performance.now();
+  const tick = t => {
+    const dt = Math.min(0.05,(t-lastT)/1000); lastT = t;
+    if(S && S.running && !S.paused && S.current && !S.busy){
+      S.y += dt / STAGES[S.stage].fall;
+      if(S.y >= 1){ S.y = 1; place(); onMiss(); }
+      else place();
+    }
+    raf = requestAnimationFrame(tick);
+  };
+  raf = requestAnimationFrame(tick);
+}
+
+/* ---------- actions ---------- */
+function onPick(id, p){
+  if(!S || !S.running || S.paused || !S.current || S.busy) return;
+  if(id === S.current){
+    S.busy = true;
+    const gain = 10 + Math.round((1-S.y)*10) + S.stage*2;
+    S.score += gain; S.stageCorrect++;
+    S.solved.add(id);
+    flash(p,'flash-ok', ()=>p.classList.add('solved'));
+    labels[id].classList.remove('hidden'); labels[id].classList.add('learned');
+    toast(`정답! +${gain}`, 'ok');
+    faller.style.display='none'; S.current=null;
+    updateHUD();
+    setTimeout(spawn, 650);
+  } else {
+    S.score = Math.max(0, S.score-5);
+    flash(p,'flash-bad');
+    faller.classList.remove('shake'); void faller.offsetWidth; faller.classList.add('shake');
+    toast(`아니에요! 그곳은 ${byId[id].s}`, 'bad');
+    updateHUD();
+  }
+}
+function onMiss(){
+  S.busy = true;
+  const id = S.current;
+  S.lives--; S.missed[id] = (S.missed[id]||0)+1;
+  $('floor').classList.remove('hit'); void $('floor').offsetWidth; $('floor').classList.add('hit');
+  faller.style.display='none'; S.current=null;
+  // 정답 위치 알려주기
+  const p = paths[id], l = labels[id];
+  flash(p,'reveal');
+  l.classList.add('revealed');
+  setTimeout(()=>l.classList.remove('revealed'), 1600);
+  toast(`놓쳤어요! ${byId[id].s}는 여기`, 'miss');
+  // 놓친 지역은 이번 단계에 다시 출제(조금 뒤에)
+  S.queue.splice(Math.min(S.queue.length, 2+Math.random()*3|0), 0, id);
+  updateHUD();
+  if(S.lives<=0){ setTimeout(()=>endGame(false), 1300); S.running=false; return; }
+  setTimeout(spawn, 1500);
+}
+function flash(p, cls, after){
+  p.classList.remove('flash-ok','flash-bad','reveal'); void p.getBBox();
+  p.classList.add(cls);
+  clearTimeout(p._t);
+  p._t = setTimeout(()=>{ p.classList.remove(cls); after&&after(); }, cls==='reveal'?1600:900);
+}
+let toastT=0;
+function toast(msg, kind){
+  const t=$('toast'); t.textContent=msg; t.className='toast show '+kind;
+  clearTimeout(toastT); toastT=setTimeout(()=>t.className='toast '+kind, 1100);
+}
+function updateHUD(){
+  $('stageTxt').textContent = `${S.stage+1}/${STAGES.length}`;
+  $('leftTxt').textContent = 16 - S.solved.size;
+  $('scoreTxt').textContent = S.score;
+  $('hearts').innerHTML = Array.from({length:LIVES},(_,i)=>`<span class="${i<S.lives?'':'lost'}">❤️</span>`).join('');
+  $('prog').style.width = (S.solved.size/16*100)+'%';
+}
+function stageClear(){
+  S.running=false; faller.style.display='none';
+  document.body.classList.remove('playing');
+  if(S.stage === STAGES.length-1) return endGame(true);
+  $('clearSub').textContent = `STAGE ${S.stage+1} CLEARED`;
+  $('clearCorrect').textContent = S.stageCorrect;
+  $('clearScore').textContent = S.score;
+  const ns = STAGES[S.stage+1];
+  $('clearNext').innerHTML = ns.show>0
+    ? `다음 단계에서는 지명이 <b>${ns.show}곳</b>만 보이고, 조금 더 빨라져요.`
+    : `마지막 단계! 지도에 <b>지명이 하나도 없어요</b>. 기억력을 믿어 보세요!`;
+  setTimeout(()=>$('clearOv').classList.add('show'), 500);
+}
+function endGame(win){
+  S.running=false; faller.style.display='none';
+  document.body.classList.remove('playing');
+  if(S.score>best){ best=S.score; try{localStorage.setItem('krRegionsBest',best);}catch(e){} }
+  $('endEmoji').textContent = win?'🏆':'💥';
+  $('endTitle').textContent = win?'전국 정복!':'게임 오버';
+  $('endSub').textContent = win?'ALL 5 STAGES CLEARED':'GAME OVER';
+  $('endStage').textContent = S.stage+1;
+  $('endScore').textContent = S.score;
+  $('endBest').textContent = best;
+  const m = Object.keys(S.missed);
+  $('review').innerHTML = m.length
+    ? `<b>다시 익혀 볼 지역</b> (바닥에 떨어뜨린 곳)<div class="chips">${m.map(id=>`<span>${byId[id].f}</span>`).join('')}</div>`
+    : `놓친 지역이 하나도 없어요. 완벽해요! 👏`;
+  $('endOv').classList.add('show');
+}
+function setPause(on){
+  if(!S || !S.running) return;
+  S.paused=on; $('pauseOv').classList.toggle('show',on);
+  document.body.classList.toggle('playing',!on);
+}
+
+/* ---------- QR ---------- */
+function shareUrl(){
+  if(SHARE_URL) return {url:SHARE_URL};
+  if(location.protocol==='file:') return {warn:'지금은 <b>내 컴퓨터의 파일</b>을 열어 둔 상태라 학생 휴대폰에서는 열 수 없어요.<br>게임을 웹(Netlify, GitHub Pages, 구글 사이트·앱스 스크립트 등)에 올린 뒤, 그 주소로 열어서 이 버튼을 누르면 QR 코드가 나와요.'};
+  if(/googleusercontent\.com$/.test(location.hostname)) return {warn:'구글 앱스 스크립트·사이트 안에서는 주소를 자동으로 알 수 없어요.<br>코드 맨 위의 <b>SHARE_URL</b>에 학생에게 줄 주소(예: …/exec)를 넣고 다시 배포해 주세요.'};
+  return {url: location.href.split('#')[0]};
+}
+function showQR(){
+  if(S && S.running && !S.paused) setPause(true);
+  const {url,warn} = shareUrl(), area = $('qrArea');
+  if(warn){ area.innerHTML = `<div class="qr-warn">${warn}</div>`; }
+  else {
+    qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8'];
+    const q = qrcode(0,'M'); q.addData(url); q.make();
+    area.innerHTML = `<div id="qrBox">${q.createSvgTag({cellSize:8, margin:2, scalable:true})}</div><div class="qr-url">${url.replace(/</g,'&lt;')}</div>`;
+  }
+  $('qrOv').classList.add('show');
+}
+$('qrBtn').onclick = showQR;
+$('qrStartBtn').onclick = showQR;
+$('qrClose').onclick = ()=> $('qrOv').classList.remove('show');
+
+/* ---------- buttons ---------- */
+$('startBtn').onclick = ()=>{ $('startOv').classList.remove('show'); newGame(); };
+$('nextBtn').onclick = ()=>{ $('clearOv').classList.remove('show'); S.stage++; startStage(); };
+$('againBtn').onclick = ()=>{ $('endOv').classList.remove('show'); newGame(); };
+$('pauseBtn').onclick = ()=> setPause(!(S&&S.paused));
+$('resumeBtn').onclick = ()=> setPause(false);
+$('quitBtn').onclick = ()=>{ setPause(false); S.running=false; S.current=null; faller.style.display='none';
+  document.body.classList.remove('playing'); $('startOv').classList.add('show'); };
+document.addEventListener('visibilitychange', ()=>{ if(document.hidden && S && S.running && !S.paused) setPause(true); });
+window.addEventListener('resize', ()=>{ sizeLabels(); if(S && S.current) place(); });
+</script>
+</body>
+</html>
