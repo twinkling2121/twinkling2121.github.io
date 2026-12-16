@@ -941,15 +941,21 @@ function bestIII(s){
 }
 function fmtT(t){ if(!t) return ''; const d=new Date(t), p=n=>String(n).padStart(2,'0'); return `${d.getMonth()+1}/${d.getDate()} ${p(d.getHours())}:${p(d.getMinutes())}`; }
 function cell(v){ return v ? `${v.score}${v.win?' 🏆':''}` : '<span style="color:#ccc">—</span>'; }
-let tSort={k:'n',dir:1};
+let tSort={k:'n',dir:1}, tIII='best';   // tIII: 'best'(가장 높은 지역) | 'all'(지역별 모두) | 'III-41' 등
+const provShort=id=>PROVS.find(p=>p.id===id).name.replace(/(특별자치도|통합특별시|도)$/,'').replace('충청','충').replace('경상','경').replace('전라','전');
 const SORTS={n:s=>s.c*100+s.n, I:s=>s.best&&s.best.I?s.best.I.score:null, II:s=>s.best&&s.best.II?s.best.II.score:null,
   III:s=>{ const b=s.best&&bestIII(s); return b?b.score:null; }, plays:s=>s.none?null:s.plays, last:s=>s.none?null:s.last};
+const sortFn=k=>SORTS[k] || (s=>s.best&&s.best[k]?s.best[k].score:null);
 function sortedList(){
-  const f=SORTS[tSort.k], d=tSort.dir;
+  const f=sortFn(tSort.k), d=tSort.dir;
   return [...tData.list].sort((a,b)=>{ const x=f(a), y=f(b);
     if(x===null&&y===null) return SORTS.n(a)-SORTS.n(b); if(x===null) return 1; if(y===null) return -1;
     return (x-y)*d || SORTS.n(a)-SORTS.n(b); });
 }
+function iiiCols(){ return tIII==='best' ? ['III'] : tIII==='all' ? PROVS.map(p=>'III-'+p.id) : [tIII]; }
+function iiiHead(k){ return k==='III' ? 'III 시·군 (가장 높은 지역)' : (tIII==='all' ? provShort(k.slice(4)) : 'III · '+PROVS.find(p=>p.id===k.slice(4)).name); }
+function iiiCell(s,k){ if(k==='III'){ const b3=bestIII(s); return b3?`${cell(b3)} <span style="color:#999;font-size:12px">${esc(modeName(b3.k).replace('III. 시·군 · ',''))}</span>`:cell(null); }
+  return cell(s.best[k]); }
 function renderTeacher(){
   const {g,c}=tData, area=$('tArea'), list=sortedList();
   if(!list.length){ area.innerHTML='<div class="empty">아직 기록이 없어요.</div>'; return; }
@@ -957,23 +963,25 @@ function renderTeacher(){
   const showC=c==='all';
   area.innerHTML=`<div class="tsum"><span>${g}학년 ${showC?'전체':c+'반'} · 참여 <b>${played}</b>${none.length?` / ${list.length}명 · 미참여 <b>${none.length}</b>명 (${none.map(s=>s.n+'번').join(', ')})`:'명'}</span>
     <button class="backbtn" id="csvBtn" style="margin:0 0 0 auto;padding:6px 12px">⬇ 엑셀(CSV)로 저장</button></div>
-    <div style="font-size:12px;color:var(--muted);margin:-4px 0 8px">열 제목(▲▼)을 누르면 그 기준으로 정렬돼요. 점수는 높은 순부터, 다시 누르면 반대로.</div>
-    <div class="tbl-wrap"><table class="t"><tr>${showC?th('n','반'):''}${th('n','번호')}<th>이름</th>${th('I','I 광역')}${th('II','II 주요 시')}${th('III','III 시·군 (지역)')}${th('plays','판 수')}${th('last','마지막 기록')}</tr>${
-    list.map(s=>{ if(s.none) return `<tr class="none">${showC?`<td>${s.c}</td>`:''}<td>${s.n}</td><td class="l">미참여</td><td></td><td></td><td></td><td></td><td></td></tr>`;
-      const b3=bestIII(s);
-      return `<tr>${showC?`<td>${s.c}</td>`:''}<td>${s.n}</td><td class="l">${esc(s.nm)}</td><td>${cell(s.best.I)}</td><td>${cell(s.best.II)}</td><td>${b3?`${cell(b3)} <span style="color:#999;font-size:12px">${esc(modeName(b3.k).replace('III. 시·군 · ',''))}</span>`:cell(null)}</td><td>${s.plays}</td><td>${fmtT(s.last)}</td></tr>`; }).join('')
+    <div class="form-row" style="margin:0 0 8px;align-items:center"><label style="flex-direction:row;align-items:center;gap:8px;font-size:13px">III 시·군 기록 보기
+      <select id="tIII"><option value="best">가장 높은 지역 하나</option><option value="all">지역별로 모두 보기</option>${PROVS.map(p=>`<option value="III-${p.id}">${p.name}만</option>`).join('')}</select></label>
+      <span style="font-size:12px;color:var(--muted);margin-left:auto">열 제목(▲▼)을 누르면 정렬돼요. 점수는 높은 순부터, 다시 누르면 반대로.</span></div>
+    <div class="tbl-wrap"><table class="t"><tr>${showC?th('n','반'):''}${th('n','번호')}<th>이름</th>${th('I','I 광역')}${th('II','II 주요 시')}${iiiCols().map(k=>th(k,iiiHead(k))).join('')}${th('plays','판 수')}${th('last','마지막 기록')}</tr>${
+    list.map(s=>{ if(s.none) return `<tr class="none">${showC?`<td>${s.c}</td>`:''}<td>${s.n}</td><td class="l">미참여</td><td></td><td></td>${iiiCols().map(()=>'<td></td>').join('')}<td></td><td></td></tr>`;
+      return `<tr>${showC?`<td>${s.c}</td>`:''}<td>${s.n}</td><td class="l">${esc(s.nm)}</td><td>${cell(s.best.I)}</td><td>${cell(s.best.II)}</td>${iiiCols().map(k=>`<td>${iiiCell(s,k)}</td>`).join('')}<td>${s.plays}</td><td>${fmtT(s.last)}</td></tr>`; }).join('')
   }</table></div>`;
   $('csvBtn').onclick=downloadCSV;
+  $('tIII').value=tIII;
+  $('tIII').onchange=()=>{ tIII=$('tIII').value; if(tSort.k.startsWith('III')) tSort={k:'n',dir:1}; renderTeacher(); };
   area.querySelectorAll('th[data-k]').forEach(h=>h.onclick=()=>{ const k=h.dataset.k;
     tSort = tSort.k===k ? {k, dir:-tSort.dir} : {k, dir: k==='n'?1:-1}; renderTeacher(); });
 }
 function th(k,label){ const on=tSort.k===k; return `<th data-k="${k}" style="cursor:pointer;user-select:none;${on?'color:var(--ink);background:#efe6d3':''}">${label} ${on?(tSort.dir>0?'▲':'▼'):'<span style="opacity:.3">▼</span>'}</th>`; }
 function downloadCSV(){
   const {g,c}=tData, list=sortedList();
-  const rows=[['학년','반','번호','이름','I 광역 최고','II 주요 시 최고','III 시·군 최고','III 지역','판 수','마지막 기록']];
-  list.forEach(s=>{ if(s.none) return rows.push([g,s.c,s.n,'미참여','','','','','','']);
-    const b3=bestIII(s);
-    rows.push([g,s.c,s.n,s.nm,s.best.I?s.best.I.score:'',s.best.II?s.best.II.score:'',b3?b3.score:'',b3?modeName(b3.k).replace('III. 시·군 · ',''):'',s.plays,fmtT(s.last)]); });
+  const rows=[['학년','반','번호','이름','I 광역 최고','II 주요 시 최고'].concat(PROVS.map(p=>'III '+p.name),['판 수','마지막 기록'])];
+  list.forEach(s=>{ if(s.none) return rows.push([g,s.c,s.n,'미참여','',''].concat(PROVS.map(()=>''),['','']));
+    rows.push([g,s.c,s.n,s.nm,s.best.I?s.best.I.score:'',s.best.II?s.best.II.score:''].concat(PROVS.map(p=>{ const b=s.best['III-'+p.id]; return b?b.score:''; }),[s.plays,fmtT(s.last)])); });
   const csv='\ufeff'+rows.map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',')).join('\r\n');
   const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
   a.download=`행정구역게임_${g}학년_${c==='all'?'전체':c+'반'}.csv`; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000);
